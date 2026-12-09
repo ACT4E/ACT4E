@@ -3,7 +3,7 @@
 \section{Functors generalize some familiar concepts}
 \label{sec:functors-generalize}
 
-In this section we show that functors generalize several notions that we have already met: homomorphisms between graphs, \SY{monotone functions} between preorders, morphisms between monoids, and actions of monoids.
+In this section we show that functors generalize several notions that we have already met: homomorphisms between graphs, \SY{monotone functions} between preorders, morphisms between monoids, graphs themselves, and actions of monoids.
 
 \subsection{Functors generalize graph homomorphisms}
 \label{sec:functors-generalize-graph-homomorphisms}
@@ -62,7 +62,7 @@ Note, however, that the correspondence is \emph{not} one-to-one: there are, in g
 
 In general, a functor between free categories is free to map each edge of the first graph to an arbitrary \emph{path} in the second graph, and the functors which are induced by graph homomorphisms are precisely those which map each path of length one to a path of length one.
 
-In the next three subsections we will meet situations where the correspondence is even tighter: there, the functors between the categories in question correspond \emph{one-to-one} to the structure-preserving functions that we already know.
+In the next two subsections we will meet situations where the correspondence is even tighter: there, the functors between the categories in question correspond \emph{one-to-one} to the structure-preserving functions that we already know.
 
 \todotext{J: the fact that not every functor between free categories is induced by a graph homomorphism is an interesting point to come back to when discussing adjunctions (free-forgetful adjunction between graphs and categories).}
 
@@ -211,6 +211,92 @@ Correspondingly, a functor between such categories is determined by what it does
 The categorification of a monoid, on the contrary, may have many morphisms, but it has only one object.
 Correspondingly, a functor between such categories is determined by what it does on morphisms, and all of the content is in the functor conditions.
 A functor between general categories combines both aspects.
+
+\subsection{Functors generalize graphs}
+\label{sec:functors-generalize-graphs}
+
+In \cref{sec:functors-generalize-graph-homomorphisms}, graphs appeared as the raw material from which categories are built, and graph homomorphisms induced functors between the resulting free categories.
+There is a second, quite different, way in which graphs are related to functors: a single graph \emph{is} a functor.
+
+Recall from \cref{def:Graph} that a graph $\graphA=\tupp{\vertices,\arcs, \source,\target}$ consists of a set $\vertices$ of vertices, a set $\arcs$ of edges, and two functions $\source,\target \colon \arcs \sto \vertices$.
+In other words, a graph consists of two sets and two functions between them, which both go in the same direction.
+We can record this ``shape'' in a very small category.
+Let $\CatSymbol{G}$ be the category which has two objects, $\styleobj{V}$ and $\styleobj{A}$, and four morphisms: besides the two \SY{identity morphisms}, there are two morphisms, $\stylemorph{s}$ and $\stylemorph{t}$, from $\styleobj{A}$ to $\styleobj{V}$:
+\begin{equation}
+    \label{eq:graph-shape-category}
+    \begin{tikzcd}[ampersand replacement=\&, column sep=4em]
+        \styleobj{A} \arrow[r, shift left=0.6ex, "\stylemorph{s}"] \arrow[r, shift right=0.6ex, "\stylemorph{t}"']
+        \& \styleobj{V}
+    \end{tikzcd}
+\end{equation}
+(The identity morphisms are not drawn.)
+We do not need to say how morphisms are composed in $\CatSymbol{G}$: the only pairs of morphisms that can be composed are those in which at least one of the two is an identity morphism, and then the composite is forced by the unit laws.
+
+Now, what is a functor
+\begin{equation}
+    \funa \colon \CatSymbol{G} \fto \Set?
+\end{equation}
+As before, we unpack \cref{def:functor}.
+
+The first constituent of $\funa$ is a function $\funaob \colon \Obof{\CatSymbol{G}} \to \Obof{\Set}$.
+Since $\CatSymbol{G}$ has the two objects $\styleobj{V}$ and $\styleobj{A}$, specifying such a function amounts to choosing two sets,
+\begin{equation}
+    \funaob(\styleobj{V}) \qqand \funaob(\styleobj{A}).
+\end{equation}
+
+The second constituent of $\funa$ assigns to each morphism of $\CatSymbol{G}$ a function between the corresponding sets.
+For the two morphisms $\stylemorph{s}$ and $\stylemorph{t}$, this amounts to choosing two functions
+\begin{equation}
+    \funamor(\stylemorph{s}) \colon \funaob(\styleobj{A}) \sto \funaob(\styleobj{V})
+    \qqand
+    \funamor(\stylemorph{t}) \colon \funaob(\styleobj{A}) \sto \funaob(\styleobj{V}).
+\end{equation}
+For the two identity morphisms there is nothing to choose: by the second condition in \cref{def:functor}, they must be mapped to the identity functions of the sets $\funaob(\styleobj{V})$ and $\funaob(\styleobj{A})$.
+
+The first condition in \cref{def:functor}, compatibility with composition, holds automatically.
+Indeed, every composite in $\CatSymbol{G}$ involves an identity morphism, and since $\funa$ maps identity morphisms to identity functions, both sides of the condition are then the same function.
+
+In summary, a functor $\funa \colon \CatSymbol{G} \fto \Set$ consists of exactly two sets and two functions from the one to the other, with no conditions.
+This is precisely the data of a graph: its set of vertices is $\funaob(\styleobj{V})$, its set of edges is $\funaob(\styleobj{A})$, and its source and target functions are $\funamor(\stylemorph{s})$ and $\funamor(\stylemorph{t})$.
+
+We have shown the following.
+
+\begin{lemma}
+    \label{lem:graph-as-functor}
+    Let $\CatSymbol{G}$ be the category \cref{eq:graph-shape-category}.
+    \begin{enumerate}
+        \item For every \SY{functor} $\funa \colon \CatSymbol{G} \fto \Set$, the tuple $\tupp{\funaob(\styleobj{V}), \funaob(\styleobj{A}), \funamor(\stylemorph{s}), \funamor(\stylemorph{t})}$ is a graph.
+        \item For every graph $\graphA=\tupp{\vertices,\arcs, \source,\target}$, there is exactly one \SY{functor} $\funa \colon \CatSymbol{G} \fto \Set$ such that
+              \begin{equation}
+                  \funaob(\styleobj{V}) = \vertices, \qquad \funaob(\styleobj{A}) = \arcs, \qquad \funamor(\stylemorph{s}) = \source, \qquad \funamor(\stylemorph{t}) = \target.
+              \end{equation}
+    \end{enumerate}
+    Hence these assignments give a bijection between functors $\CatSymbol{G} \fto \Set$ and graphs.
+\end{lemma}
+
+It is in this sense that a graph is ``the same thing'' as a functor $\CatSymbol{G} \fto \Set$.
+
+\begin{example}
+    Consider the graph with the two vertices $\vertexa$ and $\vertexb$ and the three edges $\styleelements{a}$, $\styleelements{b}$ and $\styleelements{c}$, where $\styleelements{a}$ and $\styleelements{b}$ go from $\vertexa$ to $\vertexb$, and $\styleelements{c}$ goes from $\vertexb$ to $\vertexb$.
+    The corresponding functor $\funa \colon \CatSymbol{G} \fto \Set$ maps the object $\styleobj{V}$ to the set $\makeset{\vertexa, \vertexb}$ and the object $\styleobj{A}$ to the set $\makeset{\styleelements{a}, \styleelements{b}, \styleelements{c}}$.
+    It maps the morphism $\stylemorph{s}$ to the function which assigns to each edge its source,
+    \begin{equation}
+        \styleelements{a} \mapsto \vertexa, \qquad \styleelements{b} \mapsto \vertexa, \qquad \styleelements{c} \mapsto \vertexb,
+    \end{equation}
+    and the morphism $\stylemorph{t}$ to the function which assigns to each edge its target, which is the function that is constant with value $\vertexb$.
+\end{example}
+
+Note the division of labor.
+The category $\CatSymbol{G}$ is the same for all graphs: it only records what \emph{kind} of thing a graph is, namely two sets and two functions.
+The functor fills this template with actual sets and actual functions.
+We will meet this pattern again, with larger categories in place of $\CatSymbol{G}$, when we discuss databases: there, a category plays the role of a database schema, and a functor to $\Set$ fills the schema with data.
+
+Do not confuse the two roles that graphs have played in this section.
+In \cref{sec:functors-generalize-graph-homomorphisms}, a graph gave rise to a category, the free category on the graph.
+Here, a graph is a functor, and the category $\CatSymbol{G}$ on which this functor is defined is the same for all graphs.
+What about graph homomorphisms, from this second point of view?
+Since graphs are now functors, graph homomorphisms should be something that goes from one functor to another.
+We will see in \cref{chap:naturality} that this is exactly right: graph homomorphisms are the same thing as \emph{natural transformations} between the corresponding functors.
 
 \subsection{Functors generalize monoid actions}
 \label{sec:functors-generalize-monoid-actions}
