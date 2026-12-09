@@ -1,0 +1,763 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,hmargin=26mm,vmargin=24mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{stmaryrd}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\PassOptionsToPackage{hyphens}{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+\crefname{equation}{}{}
+\Crefname{equation}{Equation}{Equations}
+\creflabelformat{equation}{(#2#1#3)}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{fact}[theorem]{Imported fact}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\id}{\mathrm{id}}
+\newcommand{\then}{\mathbin{\fatsemi}}
+\newcommand{\Mat}{\mathbf{Mat}}
+\newcommand{\LTI}{\mathbf{LTI}}
+\newcommand{\Vect}{\mathbf{Vect}_{\R}}
+\newcommand{\Ab}{\mathbf{Ab}}
+\newcommand{\Act}{\mathrm{Act}}
+\newcommand{\Imp}{\mathrm{Imp}}
+\newcommand{\sys}[5]{\bigl\langle #1,\ #2,\ #3,\ #4,\ #5 \bigr\rangle}
+\newcommand{\cA}{\mathcal{A}}
+\newcommand{\cS}{\mathcal{S}}
+\newcommand{\cN}{\mathcal{N}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\cE}{\mathcal{E}}
+\newcommand{\cD}{\mathcal{D}}
+\newcommand{\cL}{\mathcal{L}}
+\newcommand{\cZ}{\mathcal{Z}}
+\renewcommand{\P}{\mathsf{P}}
+\newcommand{\Seq}{\R^{\N}}
+\newcommand{\pw}{\R[[w]]}
+\newcommand{\Ep}{\cE^{+}}
+\newcommand{\Dp}{\cD'_{\exp}}
+\newcommand{\Hpol}{\cH_{\mathrm{pol}}}
+\newcommand{\plus}[1]{#1_{+}}
+\newcommand{\Real}{\operatorname{Re}}
+\setcounter{MaxMatrixCols}{12}
+
+\title{The Laplace transform and the $z$-transform\\ as natural transformations between behaviours of LTI systems}
+\author{Working note for the ACT4E book (Functors and Naturality parts)}
+\date{8 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+We make precise the idea that the Laplace transform of control theory is a functor, or a natural transformation.
+Both readings are correct, at two different levels.
+The transform is a homomorphism of rings from a ring of time-domain operators (signals under convolution) to a ring of frequency-domain functions; a ring homomorphism is a functor.
+The same transform, applied to signals, is a natural transformation between two actions of the category $\LTI$: the time-domain behaviour and the frequency-domain behaviour.
+The naturality square is the engineering identity $Y(s) = G(s)\,U(s)$.
+The transfer function is a full functor from $\LTI$ to matrices of proper rational functions, and it is the quotient by behavioural equivalence.
+We carry this out in three settings, as requested: discrete time ($z$-transform), continuous time with functions, and continuous time with distributions.
+The categorical and algebraic parts are proved in full; the analytic facts that are imported are listed explicitly, and so is what is not proved.
+\end{abstract}
+
+\tableofcontents
+
+\section{Overview}
+
+\paragraph{Conventions.}
+We use the category $\LTI$ as it is currently defined in the textbook.
+Objects are the real coordinate spaces $\R^n$.
+A morphism $f \colon \R^n \to \R^m$ is a tuple
+\begin{equation}
+    f = \sys{\R^k}{A}{B}{C}{D}, \qquad A \in \R^{k \times k},\ B \in \R^{k \times n},\ C \in \R^{m \times k},\ D \in \R^{m \times n},
+\end{equation}
+with no start state.
+The composite of $f \colon \R^n \to \R^m$ and $g \colon \R^m \to \R^p$ (state spaces $\R^k$ and $\R^l$) is
+\begin{equation}
+    \label{eq:composition}
+    f \then g = \sys{\R^{k+l}}{\begin{bmatrix} A_f & 0 \\ B_g C_f & A_g \end{bmatrix}}{\begin{bmatrix} B_f \\ B_g D_f \end{bmatrix}}{\begin{bmatrix} D_g C_f & C_g \end{bmatrix}}{D_g D_f},
+\end{equation}
+and the identity on $\R^n$ is $\sys{\R^0}{0}{0}{0}{I_n}$.
+Composition is written in diagrammatic order, $f \then g$ is ``first $f$, then $g$''.
+All rings are commutative, have a unit unless said otherwise, and contain $\R$; ring homomorphisms are $\R$-linear.
+
+\paragraph{The picture.}
+For each of the three settings there is a diagram of functors
+\begin{equation}
+    \label{eq:big-picture}
+    \begin{array}{ccccc}
+        & & \Mat(\cA) & \xrightarrow{\ \Act_{\cS}\ } & \Vect \\[2pt]
+        & \overset{\Imp}{\nearrow} & \big\downarrow{\scriptstyle \Mat(\lambda)} & {\scriptstyle \Lambda}\,\Downarrow & \big\| \\[2pt]
+        \LTI & \xrightarrow{\ G\ } \ \Mat(\P) \ \xrightarrow{\ \Mat(\varepsilon)\ } & \Mat(\cH) & \xrightarrow{\ \Act_{\cN}\ } & \Vect
+    \end{array}
+\end{equation}
+in which
+\begin{itemize}[nosep]
+    \item $\cA$ is a ring of \emph{time-domain operators} (signals with convolution), acting on a module $\cS$ of signals;
+    \item $\cH$ is a ring of \emph{frequency-domain functions}, acting on a module $\cN$;
+    \item $\lambda \colon \cA \to \cH$ is the transform as a ring homomorphism, and $\Lambda \colon \cS \to \cN$ is the transform on signals;
+    \item $\Imp$ sends a system to its impulse response and $G$ sends it to its transfer function;
+    \item $\P$ is the ring of proper rational functions.
+\end{itemize}
+The triangle on the left commutes: \emph{the transfer function is the transform of the impulse response}.
+The square on the right is filled by the natural transformation $\Lambda$: \emph{the transform of the response is the transfer function times the transform of the input}.
+
+\paragraph{The three settings.}
+\begin{center}
+\small
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{34mm}>{\raggedright\arraybackslash}p{38mm}>{\raggedright\arraybackslash}p{40mm}@{}}
+\toprule
+ & Discrete time (\cref{sec:discrete}) & Continuous time, functions (\cref{sec:functions}) & Continuous time, distributions (\cref{sec:distributions}) \\
+\midrule
+Signals $\cS$ & sequences $\Seq$ & continuous functions of exponential order, $\cE$ & distributions on $[0,\infty)$ of exponential type, $\Dp$ \\
+Operators $\cA$ & $\Seq$ with convolution & $\Ep = \R\delta \oplus \cE$ & $\Dp$ with convolution \\
+Transform & $z$-transform $\cZ$ & Laplace transform $\cL$ & Laplace transform $\cL$ \\
+Target $\cH$ & formal power series $\pw$, $w = z^{-1}$ & germs at $+\infty$ of holomorphic functions & the same, polynomially bounded \\
+$\Lambda$ is a natural & isomorphism & monomorphism, not iso & isomorphism \\
+Analysis imported & none & convolution theorem, Lerch & Schwartz's theory \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{The algebraic pattern: ring homomorphisms and semilinear maps}
+\label{sec:pattern}
+
+\begin{definition}[Matrix category of a ring]
+    Let $R$ be a ring. The category $\Mat(R)$ is specified as follows.
+
+    \noindent\emph{Constituents.}
+    \begin{enumerate}[nosep]
+        \item Objects: the natural numbers.
+        \item Morphisms $n \to m$: matrices $F \in R^{m \times n}$.
+        \item Composition: $F \then F' \coloneqq F' F$ (matrix product).
+        \item Identities: the identity matrices $I_n$.
+    \end{enumerate}
+\end{definition}
+
+\begin{lemma}
+    \label{lem:pattern}
+    Let $\varphi \colon R \to S$ be a ring homomorphism, $M$ an $R$-module and $N$ an $S$-module.
+    \begin{enumerate}[label=(\alph*)]
+        \item Applying $\varphi$ to every entry defines a functor $\Mat(\varphi) \colon \Mat(R) \to \Mat(S)$ which is the identity on objects. If $\varphi$ is injective, $\Mat(\varphi)$ is faithful.
+        \item There is a functor $\Act_M \colon \Mat(R) \to \Ab$ with $\Act_M(n) = M^n$ and $\Act_M(F)(u) = F u$.
+            If $R$ contains $\R$, it takes values in $\Vect$.
+        \item Let $\Lambda \colon M \to N$ be additive and \emph{$\varphi$-semilinear}: $\Lambda(r \cdot u) = \varphi(r) \cdot \Lambda(u)$ for all $r \in R$, $u \in M$.
+            Then the maps $\Lambda^n \colon M^n \to N^n$ (apply $\Lambda$ to each component) are the components of a natural transformation
+            \begin{equation}
+                \Lambda \colon \Act_M \Longrightarrow \Act_N \circ \Mat(\varphi).
+            \end{equation}
+            It is a natural monomorphism if $\Lambda$ is injective, and a natural isomorphism if $\Lambda$ is bijective.
+    \end{enumerate}
+\end{lemma}
+
+\begin{proof}
+    (a) Matrix multiplication is built from sums and products, which $\varphi$ preserves, and $\varphi(I_n) = I_n$.
+    (b) $(F'F)u = F'(Fu)$ and $I_n u = u$.
+    (c) For $F \in R^{m \times n}$ and $u \in M^n$, the $i$-th component of $\Lambda^m(Fu)$ is
+    \begin{equation}
+        \Lambda\Bigl(\sum_j F_{ij} \cdot u_j\Bigr) = \sum_j \varphi(F_{ij}) \cdot \Lambda(u_j),
+    \end{equation}
+    which is the $i$-th component of $\Mat(\varphi)(F)\,\Lambda^n(u)$.
+\end{proof}
+
+\begin{remark}[Link with the Actions chapter]
+    \label{rem:one-object}
+    A ring $R$ is a one-object category enriched in abelian groups; an $R$-module is an additive functor from it to $\Ab$ (an \emph{action}); a ring homomorphism is a functor between one-object categories; and a $\varphi$-semilinear map is a natural transformation $M \Rightarrow N \circ \varphi$, that is, an equivariant map of actions.
+    \Cref{lem:pattern} is the many-object version obtained by passing to matrices.
+    This is the same pattern as in the book's Actions chapter: \emph{homomorphism of monoids = functor, equivariant map of actions = natural transformation}.
+    The Laplace transform will be an instance of both: $\lambda$ is the functor, $\Lambda$ is the natural transformation.
+\end{remark}
+
+\section{The transfer function functor, algebraically}
+\label{sec:transfer}
+
+This section uses no signals and no analysis.
+
+\begin{definition}[Proper rational functions]
+    Let $w$ be an indeterminate.
+    We write
+    \begin{equation}
+        \P \coloneqq \Bigl\{ \tfrac{n(w)}{d(w)} \ :\ n, d \in \R[w],\ d(0) \neq 0 \Bigr\} \subseteq \R(w)
+    \end{equation}
+    for the ring of rational functions without pole at $w = 0$.
+\end{definition}
+
+\begin{remark}
+    \label{rem:proper}
+    Under the substitution $w = 1/s$ (or $w = 1/z$), $\P$ is the ring of \emph{proper} rational functions in $s$: quotients $p(s)/q(s)$ with $\deg p \leq \deg q$.
+    Indeed, if $\deg q = k$, then $p(s)/q(s) = w^k p(1/w) \big/ w^k q(1/w)$, both are polynomials in $w$, and the denominator takes the value of the leading coefficient of $q$ at $w = 0$.
+    We keep the variable $w$ because it serves discrete and continuous time at once: $w$ will be the \emph{delay} in discrete time and the \emph{integrator} in continuous time.
+\end{remark}
+
+\begin{definition}[Transfer function]
+    The transfer function of $f = \sys{\R^k}{A}{B}{C}{D} \colon \R^n \to \R^m$ is the matrix
+    \begin{equation}
+        \label{eq:G}
+        G_f \coloneqq D + w\, C\, (I_k - wA)^{-1} B \ \in \P^{m \times n}.
+    \end{equation}
+    The inverse exists in $\P^{k \times k}$ because $\det(I_k - wA)$ is a polynomial with value $1$ at $w = 0$.
+    For $k = 0$ the second term is zero.
+    With $w = 1/s$ this is the familiar $D + C(sI - A)^{-1}B$, since $sI - A = s(I - wA)$.
+\end{definition}
+
+\begin{proposition}
+    \label{prop:G-functor}
+    The assignments $\R^n \mapsto n$ and $f \mapsto G_f$ define a functor $G \colon \LTI \to \Mat(\P)$.
+    Moreover:
+    \begin{enumerate}[label=(\alph*)]
+        \item $G$ sends the stacking of two systems (block-diagonal $A$, $B$, $C$, $D$) to the block-diagonal matrix $\operatorname{diag}(G_f, G_g)$;
+        \item $G$ is invariant under equivalence of LTI systems: if $A' = TAT^{-1}$, $B' = TB$, $C' = CT^{-1}$, $D' = D$ for an invertible $T$, then $G_{f'} = G_f$.
+    \end{enumerate}
+\end{proposition}
+
+\begin{proof}
+    \emph{Identities.} For $k = 0$ and $D = I_n$ we get $G = I_n$.
+
+    \emph{Composition.} Write $R_f \coloneqq (I - wA_f)^{-1}$ and $R_g \coloneqq (I - wA_g)^{-1}$.
+    For the block matrix $A$ in \cref{eq:composition} one checks by multiplying out that
+    \begin{equation}
+        (I - wA)^{-1} = \begin{bmatrix} R_f & 0 \\ w R_g B_g C_f R_f & R_g \end{bmatrix}.
+    \end{equation}
+    Therefore
+    \begin{align}
+        G_{f \then g}
+        &= D_g D_f + w \begin{bmatrix} D_g C_f & C_g \end{bmatrix} \begin{bmatrix} R_f & 0 \\ w R_g B_g C_f R_f & R_g \end{bmatrix} \begin{bmatrix} B_f \\ B_g D_f \end{bmatrix} \\
+        &= D_g D_f + D_g\,(w C_f R_f B_f) + (w C_g R_g B_g)(w C_f R_f B_f) + (w C_g R_g B_g)\, D_f \\
+        &= (D_g + w C_g R_g B_g)(D_f + w C_f R_f B_f) = G_g\, G_f,
+    \end{align}
+    which is $G_f \then G_g$ in $\Mat(\P)$.
+
+    (a) The inverse of a block-diagonal matrix is block-diagonal.
+    (b) $C T^{-1}(I - wTAT^{-1})^{-1} T B = C (I - wA)^{-1} B$.
+\end{proof}
+
+\begin{proposition}[Realization]
+    \label{prop:full}
+    The functor $G$ is full: every matrix in $\P^{m \times n}$ is the transfer function of some LTI system $\R^n \to \R^m$.
+\end{proposition}
+
+\begin{proof}
+    Call a matrix \emph{realizable} if it is of the form $G_f$.
+    \begin{enumerate}[label=(\roman*)]
+        \item Constant matrices are realizable ($k = 0$).
+        \item The scalar $w$ is realizable: $G = w$ for $\sys{\R^1}{0}{1}{1}{0}$.
+        \item Products of realizable matrices are realizable (\cref{prop:G-functor}).
+        \item Sums of realizable matrices of the same size are realizable: the system
+            \begin{equation}
+                \sys{\R^{k+l}}{\begin{bmatrix} A_f & 0 \\ 0 & A_g \end{bmatrix}}{\begin{bmatrix} B_f \\ B_g \end{bmatrix}}{\begin{bmatrix} C_f & C_g \end{bmatrix}}{D_f + D_g}
+            \end{equation}
+            has transfer function $G_f + G_g$.
+        \item If $d \in \R[w]$ has $d(0) = 1$, then $1/d$ is realizable.
+            Write $d = 1 - e_1 w - \dots - e_k w^k$ and take the companion system
+            \begin{equation}
+                A = \begin{bmatrix} e_1 & e_2 & \cdots & e_k \\ 1 & & & \\ & \ddots & & \\ & & 1 & 0 \end{bmatrix},\quad
+                B = \begin{bmatrix} 1 \\ 0 \\ \vdots \\ 0 \end{bmatrix},\quad
+                C = \begin{bmatrix} e_1 & \cdots & e_k \end{bmatrix},\quad D = 1.
+            \end{equation}
+            The vector $x = (I - wA)^{-1}B$ is the solution of $x_1 - w\sum_i e_i x_i = 1$ and $x_{i+1} - w x_i = 0$, hence $x_i = w^{i-1} x_1$ and $x_1 \bigl(1 - \sum_i e_i w^i\bigr) = 1$, so $x_1 = 1/d$.
+            Then $G = 1 + w C x = 1 + \sum_i e_i w^i / d = (d + 1 - d)/d = 1/d$.
+    \end{enumerate}
+    By (i)--(iv) every polynomial in $w$ is realizable, and by (iii) and (v) so is every element $n/d$ of $\P$ (rescale so that $d(0) = 1$).
+    Finally, a matrix $M \in \P^{m \times n}$ is the sum of the matrices $e_i\, M_{ij}\, e_j^{\top}$, where $e_i$ and $e_j^{\top}$ are constant; each summand is realizable by (i) and (iii), and the sum by (iv).
+\end{proof}
+
+\begin{corollary}
+    \label{cor:quotient}
+    Call two parallel morphisms $f, g$ of $\LTI$ \emph{transfer equivalent}, $f \approx g$, if $G_f = G_g$.
+    This is a congruence, and $G$ induces an isomorphism of categories
+    \begin{equation}
+        \LTI/{\approx} \ \cong\ \Mat(\P).
+    \end{equation}
+    Equivalent LTI systems (in the sense of the book) are transfer equivalent, but not conversely: $\sys{\R^1}{a}{0}{c}{d}$ and $\sys{\R^0}{0}{0}{0}{d}$ both have transfer function $d$, and cannot be equivalent because their state spaces have different dimensions.
+    So $G$ factors as $\LTI \to \LTI/{\sim} \to \LTI/{\approx} \cong \Mat(\P)$.
+\end{corollary}
+
+\begin{proof}
+    A functor that is bijective on objects and full induces an isomorphism from the quotient by its kernel congruence.
+\end{proof}
+
+\section{Signal models}
+\label{sec:models}
+
+The three settings share one formal skeleton.
+We isolate it so that each setting only has to supply its ingredients.
+
+\begin{definition}[Signal model]
+    \label{def:model}
+    A \emph{signal model} is specified as follows.
+
+    \noindent\emph{Constituents.}
+    \begin{enumerate}[nosep]
+        \item A ring $\cA$ (time-domain operators) and an $\cA$-module $\cS$ (signals).
+        \item A ring $\cH$ (frequency-domain functions) and an $\cH$-module $\cN$.
+        \item A ring homomorphism $\lambda \colon \cA \to \cH$ and an $\R$-linear map $\Lambda \colon \cS \to \cN$ (the transform).
+        \item A ring homomorphism $\varepsilon \colon \P \to \cH$ (how a proper rational function is read in the frequency domain).
+        \item For every morphism $f \colon \R^n \to \R^m$ of $\LTI$, a matrix $h_f \in \cA^{m \times n}$ (the impulse response).
+    \end{enumerate}
+
+    \noindent\emph{Conditions.}
+    \begin{enumerate}[nosep]
+        \item $\lambda$ and $\varepsilon$ are injective.
+        \item $\Lambda$ is $\lambda$-semilinear: $\Lambda(a \cdot u) = \lambda(a) \cdot \Lambda(u)$.
+        \item The transform of the impulse response is the transfer function: $\Mat(\lambda)(h_f) = \Mat(\varepsilon)(G_f)$.
+    \end{enumerate}
+\end{definition}
+
+\begin{theorem}
+    \label{thm:model}
+    For every signal model:
+    \begin{enumerate}[label=(\alph*)]
+        \item The assignments $\R^n \mapsto n$, $f \mapsto h_f$ define a functor $\Imp \colon \LTI \to \Mat(\cA)$, and
+            \begin{equation}
+                \Mat(\lambda) \circ \Imp = \Mat(\varepsilon) \circ G.
+            \end{equation}
+        \item There are functors $T, F \colon \LTI \to \Vect$,
+            \begin{equation}
+                T \coloneqq \Act_{\cS} \circ \Imp, \qquad F \coloneqq \Act_{\cN} \circ \Mat(\varepsilon) \circ G,
+            \end{equation}
+            so $T(\R^n) = \cS^n$, $T(f)(u) = h_f \cdot u$, and $F(\R^n) = \cN^n$, $F(f)(U) = \varepsilon(G_f) \cdot U$.
+        \item The maps $\Lambda^n \colon \cS^n \to \cN^n$ are the components of a natural transformation $\Lambda \colon T \Rightarrow F$:
+            \begin{equation}
+                \label{eq:naturality}
+                \Lambda^m\bigl(h_f \cdot u\bigr) = \varepsilon(G_f) \cdot \Lambda^n(u) \qquad \text{for all } f \colon \R^n \to \R^m,\ u \in \cS^n.
+            \end{equation}
+            It is a natural monomorphism if $\Lambda$ is injective and a natural isomorphism if $\Lambda$ is bijective.
+        \item If $\cS$ is a faithful $\cA$-module, then $T(f) = T(g)$ if and only if $G_f = G_g$.
+            So transfer equivalence is equality of behaviour, and $T$ factors through a faithful functor $\Mat(\P) \to \Vect$.
+    \end{enumerate}
+\end{theorem}
+
+\begin{proof}
+    (a) By condition 3 and \cref{prop:G-functor},
+    \begin{equation}
+        \Mat(\lambda)(h_{f \then g}) = \varepsilon(G_g G_f) = \varepsilon(G_g)\,\varepsilon(G_f) = \Mat(\lambda)(h_g h_f),
+    \end{equation}
+    and $\Mat(\lambda)$ is injective on matrices because $\lambda$ is, so $h_{f \then g} = h_g h_f$.
+    In the same way $\Mat(\lambda)(h_{\id}) = I = \Mat(\lambda)(I)$.
+    (b) Composites of functors.
+    (c) By \cref{lem:pattern}(c), $\Lambda$ is a natural transformation $\Act_{\cS} \Rightarrow \Act_{\cN} \circ \Mat(\lambda)$; whisker it with $\Imp$ and use (a).
+    (d) If $\cS$ is faithful, a matrix over $\cA$ is determined by its action on $\cS^n$ (apply it to vectors with a single non-zero component). So $T(f) = T(g)$ iff $h_f = h_g$ iff $\Mat(\lambda)(h_f) = \Mat(\lambda)(h_g)$ iff $\varepsilon(G_f) = \varepsilon(G_g)$ iff $G_f = G_g$.
+\end{proof}
+
+\begin{remark}
+    Note what the theorem does \emph{not} need: a separate proof that impulse responses compose by convolution.
+    Functoriality of $\Imp$ is inherited from the algebraic functoriality of $G$ through the injective transform.
+    What each setting must still supply, besides the constituents, is the statement that gives $T$ its meaning: \emph{$h_f \cdot u$ is the response of the system $f$, started at rest, to the input $u$}.
+\end{remark}
+
+\section{Discrete time: the $z$-transform}
+\label{sec:discrete}
+
+In discrete time a system $f = \sys{\R^k}{A}{B}{C}{D}$ is read as the recursion
+\begin{equation}
+    \label{eq:dt-system}
+    x(t+1) = A\,x(t) + B\,u(t), \qquad y(t) = C\,x(t) + D\,u(t), \qquad t \in \N.
+\end{equation}
+
+\paragraph{Constituents.}
+\begin{itemize}
+    \item $\cS = \cA = \Seq$, the sequences $a \colon \N \to \R$, with pointwise addition and the convolution product
+        \begin{equation}
+            (a * b)(t) \coloneqq \sum_{j=0}^{t} a(j)\, b(t - j).
+        \end{equation}
+        This is a commutative ring with unit $\delta = (1, 0, 0, \dots)$, acting on itself.
+    \item $\cH = \cN = \pw$, the formal power series.
+    \item $\lambda = \Lambda = \cZ$, the $z$-transform
+        \begin{equation}
+            \cZ(a) \coloneqq \sum_{t \geq 0} a(t)\, w^t .
+        \end{equation}
+        Engineers write $z^{-1}$ for $w$.
+    \item $\varepsilon \colon \P \to \pw$ is the Taylor expansion at $w = 0$ (the inclusion of $\P$ in $\pw$).
+    \item $h_f(0) \coloneqq D$ and $h_f(t) \coloneqq C A^{t-1} B$ for $t \geq 1$, a matrix of sequences.
+\end{itemize}
+
+\begin{lemma}
+    \label{lem:dt}
+    \begin{enumerate}[label=(\alph*)]
+        \item $\cZ \colon (\Seq, +, *) \to \pw$ is an isomorphism of rings.
+        \item $\cZ(h_f) = G_f$.
+        \item For every $u \in (\Seq)^n$, the output of \cref{eq:dt-system} with $x(0) = 0$ is $y = h_f * u$.
+    \end{enumerate}
+\end{lemma}
+
+\begin{proof}
+    (a) The convolution of sequences is the Cauchy product of power series, and $\cZ$ is bijective by definition.
+    (b) In $\pw^{k \times k}$ we have $(I - wA)^{-1} = \sum_{t \geq 0} A^t w^t$, so
+    \begin{equation}
+        \cZ(h_f) = D + \sum_{t \geq 1} C A^{t-1} B\, w^t = D + w\, C \Bigl(\sum_{t \geq 0} A^t w^t\Bigr) B = D + w\,C\,(I - wA)^{-1} B.
+    \end{equation}
+    (c) By induction on $t$, $x(t) = \sum_{j=0}^{t-1} A^{t-1-j} B\, u(j)$, so
+    $y(t) = D u(t) + \sum_{j=0}^{t-1} C A^{t-1-j} B\, u(j) = \sum_{j=0}^{t} h_f(t-j)\, u(j)$.
+\end{proof}
+
+\begin{theorem}[Discrete time]
+    \label{thm:dt}
+    The data above form a signal model. Consequently:
+    \begin{enumerate}[label=(\alph*)]
+        \item The \emph{zero-state response} is a functor $T \colon \LTI \to \Vect$, with $T(\R^n) = (\Seq)^n$ and $T(f)(u)$ the output of \cref{eq:dt-system} for $x(0) = 0$.
+        \item \emph{Multiplication by the transfer function} is a functor $F \colon \LTI \to \Vect$, with $F(\R^n) = \pw^n$ and $F(f)(U) = G_f\, U$.
+        \item The $z$-transform is a natural \emph{isomorphism} $\cZ \colon T \Rightarrow F$: for all $f$ and $u$,
+            \begin{equation}
+                \cZ\bigl(T(f)(u)\bigr) = G_f \cdot \cZ(u).
+            \end{equation}
+        \item $T(f) = T(g)$ if and only if $G_f = G_g$.
+    \end{enumerate}
+\end{theorem}
+
+\begin{proof}
+    Conditions 1--3 of \cref{def:model} hold by \cref{lem:dt}(a),(b); semilinearity is the statement that $\cZ$ is a ring homomorphism.
+    Apply \cref{thm:model}; the description of $T$ is \cref{lem:dt}(c), and $\Seq$ is faithful over itself.
+\end{proof}
+
+\begin{remark}[The delay]
+    The element $w \in \P$ corresponds to the sequence $\delta_1 = (0, 1, 0, \dots)$, and $\delta_1 * u$ is $u$ delayed by one step.
+    It is the impulse response of $\sys{\R^1}{0}{1}{1}{0}$, the delay of the feedback chapter.
+    Formula \cref{eq:G} says: a system is its static part $D$ plus what goes around through the delayed state.
+\end{remark}
+
+\begin{remark}[Functions of $z$ instead of formal series]
+    \label{rem:dt-convergent}
+    Nothing above needs convergence.
+    If one wants $\cZ(u)$ to be an honest function of $z$, one restricts to sequences of at most geometric growth; their transforms are the power series in $w = 1/z$ with positive radius of convergence, i.e.\ germs at $z = \infty$ of holomorphic functions.
+    The theorem holds verbatim for this sub-model.
+    This is the exact discrete analogue of \cref{sec:functions}.
+\end{remark}
+
+\begin{remark}[Shift rule]
+    The \emph{forward} shift $(\sigma u)(t) = u(t+1)$ is not convolution with any sequence (it is not causal), and
+    $\cZ(\sigma u) = z\,\bigl(\cZ(u) - u(0)\bigr)$.
+    This is the discrete counterpart of the derivative rule $\cL(u') = s\,\cL(u) - u(0)$ in \cref{sec:functions}.
+\end{remark}
+
+\section{Continuous time, version I: functions}
+\label{sec:functions}
+
+In continuous time a system is read as
+\begin{equation}
+    \label{eq:ct-system}
+    \dot{x}(t) = A\,x(t) + B\,u(t), \qquad y(t) = C\,x(t) + D\,u(t), \qquad t \geq 0.
+\end{equation}
+
+\paragraph{Constituents.}
+\begin{itemize}
+    \item $\cS = \cE$, the continuous functions $u \colon [0,\infty) \to \R$ \emph{of exponential order}: $|u(t)| \leq M e^{ct}$ for some $M, c$.
+    \item On $\cE$ there is the convolution $(a * b)(t) \coloneqq \int_0^t a(\tau)\, b(t - \tau)\, d\tau$.
+        It is commutative and associative and $a * b \in \cE$ (if $|a|, |b| \leq M e^{ct}$ then $|a * b| \leq M^2 t\, e^{ct}$), but there is \emph{no unit}.
+        We adjoin one:
+        \begin{equation}
+            \cA = \Ep \coloneqq \R\delta \oplus \cE, \qquad (d\,\delta + a)(d'\delta + a') \coloneqq d d'\,\delta + (d\,a' + d'a + a * a').
+        \end{equation}
+        Here $\delta$ is a formal symbol. $\Ep$ acts on $\cE$ by $(d\,\delta + a) \cdot u \coloneqq d\,u + a * u$.
+    \item $\cH = \cN$ is the ring of \emph{germs at $+\infty$}: functions that are holomorphic on some half-plane $\Real s > \sigma$ and real on the real axis, where two functions are identified if they agree on a common half-plane.
+        It is an integral domain and contains all rational functions with real coefficients.
+    \item $\Lambda = \cL$ is the Laplace transform on $\cE$, and $\lambda$ is its extension to $\Ep$:
+        \begin{equation}
+            \cL(u)(s) \coloneqq \int_0^\infty e^{-st} u(t)\, dt, \qquad \lambda(d\,\delta + a) \coloneqq d + \cL(a).
+        \end{equation}
+        If $|u(t)| \leq M e^{ct}$, the integral converges for $\Real s > c$, is holomorphic there, and $|\cL(u)(s)| \leq M/(\Real s - c)$.
+    \item $\varepsilon \colon \P \to \cH$ substitutes $w = 1/s$.
+    \item $h_f \coloneqq D\,\delta + C e^{tA} B$, a matrix over $\Ep$ (the entries of $e^{tA}$ are of exponential order since $\|e^{tA}\| \leq e^{t\|A\|}$).
+\end{itemize}
+
+\begin{fact}[Classical]
+    \label{fact:functions}
+    See for example Doetsch, \emph{Introduction to the Theory and Application of the Laplace Transformation}.
+    For $a, b \in \cE$:
+    \begin{enumerate}[label=(\alph*)]
+        \item (Convolution theorem) $\cL(a * b) = \cL(a)\,\cL(b)$.
+        \item (Lerch) If $\cL(a) = 0$ then $a = 0$.
+    \end{enumerate}
+\end{fact}
+
+\begin{lemma}
+    \label{lem:ct}
+    \begin{enumerate}[label=(\alph*)]
+        \item $\lambda \colon \Ep \to \cH$ is an injective ring homomorphism, and $\cL$ is $\lambda$-semilinear and injective.
+        \item $\Mat(\lambda)(h_f) = D + C(sI - A)^{-1}B = \varepsilon(G_f)$.
+        \item For every $u \in \cE^n$, the output of \cref{eq:ct-system} with $x(0) = 0$ is $y = h_f \cdot u$, and it lies in $\cE^m$.
+        \item $\cE$ is a faithful $\Ep$-module.
+    \end{enumerate}
+\end{lemma}
+
+\begin{proof}
+    (a) Multiplicativity and semilinearity follow from \cref{fact:functions}(a) and the definition of the product on $\Ep$.
+    If $d + \cL(a) = 0$, let $s \to +\infty$ along the real axis: $\cL(a)(s) \to 0$, so $d = 0$, and then $a = 0$ by Lerch.
+
+    (b) For real $s > \|A\|$ we have $\frac{d}{dt}\bigl(e^{-st} e^{tA}\bigr) = -(sI - A)\, e^{-st} e^{tA}$; integrating over $[0,\infty)$ gives $-I = -(sI - A)\,\cL(e^{tA})(s)$.
+    So $\cL(e^{tA}) = (sI - A)^{-1}$ as germs, and $(sI - A)^{-1} = w\,(I - wA)^{-1}$ for $w = 1/s$.
+
+    (c) The unique solution of the initial value problem is $x(t) = \int_0^t e^{(t - \tau)A} B\, u(\tau)\, d\tau$, so $y = D u + (C e^{tA} B) * u$.
+
+    (d) Suppose $d\,u + a * u = 0$ for all $u \in \cE$. For the constant function $u = 1$ this reads $d + \int_0^t a(\tau)\, d\tau = 0$ for all $t$; at $t = 0$ we get $d = 0$, and then $a = 0$ by differentiating.
+\end{proof}
+
+\begin{theorem}[Continuous time, functions]
+    \label{thm:ct-functions}
+    The data above form a signal model. Consequently:
+    \begin{enumerate}[label=(\alph*)]
+        \item The zero-state response is a functor $T \colon \LTI \to \Vect$ with $T(\R^n) = \cE^n$ and $T(f)(u)$ the output of \cref{eq:ct-system} for $x(0) = 0$.
+        \item Multiplication by the transfer function is a functor $F \colon \LTI \to \Vect$ with $F(\R^n) = \cH^n$ and $F(f)(U) = \bigl(D + C(sI - A)^{-1}B\bigr)\, U$.
+        \item The Laplace transform is a natural \emph{monomorphism} $\cL \colon T \Rightarrow F$:
+            \begin{equation}
+                \cL\bigl(T(f)(u)\bigr) = \bigl(D + C(sI - A)^{-1}B\bigr) \cdot \cL(u).
+            \end{equation}
+            It is not a natural isomorphism: every $\cL(u)$ tends to $0$ as $s \to +\infty$, so for instance the constant germ $1$ is not in the image.
+        \item $T(f) = T(g)$ if and only if $G_f = G_g$.
+    \end{enumerate}
+\end{theorem}
+
+\begin{proof}
+    \Cref{lem:ct} and \cref{thm:model}.
+\end{proof}
+
+\begin{remark}[The integrator]
+    The element $w \in \P$ corresponds to the constant function $1 \in \cE$: $\cL(1) = 1/s$, and $1 * u = \int_0^t u$.
+    It is the impulse response of $\sys{\R^1}{0}{1}{1}{0}$, the same tuple that is the delay in discrete time.
+    This is the precise sense of ``the delay is an integrator in continuous time''.
+\end{remark}
+
+\begin{remark}[What this version cannot express]
+    \label{rem:functions-limits}
+    \begin{enumerate}[label=(\roman*)]
+        \item \emph{The unit is formal.} The impulse $\delta$ is not a signal; it exists only as an operator. So ``the impulse response is the response to an impulse'' is not literally true here: $h_f$ is defined by a formula.
+        \item \emph{Differentiation is not an operator of the model.} For $u$ continuously differentiable with $u' \in \cE$,
+            \begin{equation}
+                \cL(u') = s\,\cL(u) - u(0).
+            \end{equation}
+            The germ $s$ is not in the image of $\lambda$ (elements of $\lambda(\Ep)$ are bounded on a real half-line), and differentiation is not $\lambda$-semilinear over anything. Only proper transfer functions act.
+        \item \emph{Initial states break linearity.} With $x(0) = x_0$ the output is $h_f \cdot u + C e^{tA} x_0$, with transform $\varepsilon(G_f)\,\cL(u) + C(sI - A)^{-1} x_0$. The response is affine in $u$ and the naturality square fails by exactly this term.
+    \end{enumerate}
+\end{remark}
+
+\begin{remark}[Variants of the signal space]
+    \begin{enumerate}[label=(\roman*)]
+        \item The book's action on signals uses continuously differentiable functions. The continuously differentiable functions in $\cE$ form an $\Ep$-submodule (since $(a * u)' = u(0)\,a + a * u'$), so the theorem restricts to them. Exponential order has to be added for the transform to exist.
+        \item Piecewise continuous signals (square waves) can be allowed; then Lerch's theorem gives uniqueness only up to the values at the jump points, so one must identify such functions.
+        \item One can avoid complex numbers altogether: take for $\cH$ the germs at $+\infty$ of real functions on real half-lines and evaluate $\cL$ at real $s$ only. Lerch's theorem still holds. One loses the frequency response $G(i\omega)$ and the language of poles.
+    \end{enumerate}
+\end{remark}
+
+\section{Continuous time, version II: distributions}
+\label{sec:distributions}
+
+\paragraph{Constituents.}
+\begin{itemize}
+    \item $\cS = \cA = \Dp$, the real distributions $T$ on $\R$ with support in $[0,\infty)$ such that $e^{-ct}\,T$ is tempered for some $c \in \R$, with the convolution of distributions.
+    \item $\cH = \cN = \Hpol$, the germs in $\cH$ that are bounded by a polynomial in $|s|$ on some half-plane.
+    \item $\lambda = \Lambda = \cL$, the Laplace transform of distributions; informally $\cL(T)(s) = \langle T, e^{-st} \rangle$.
+    \item $\varepsilon \colon \P \to \Hpol$ substitutes $w = 1/s$.
+    \item $h_f \coloneqq D\,\delta + C\, \plus{(e^{tA})} B$, where $\delta$ is now the Dirac distribution and $\plus{a}$ denotes the function $a$ on $[0,\infty)$ extended by zero to $t < 0$, as a distribution.
+\end{itemize}
+
+\begin{fact}[Schwartz]
+    \label{fact:distributions}
+    See for example Zemanian, \emph{Distribution Theory and Transform Analysis}, Chapter 8, or Schwartz, \emph{Mathematics for the Physical Sciences}.
+    \begin{enumerate}[label=(\alph*)]
+        \item $(\Dp, +, *)$ is a commutative ring with unit $\delta$, without zero divisors. Differentiation is convolution with $\delta'$: $T' = \delta' * T$.
+        \item $\cL \colon \Dp \to \cH$ is an injective ring homomorphism with $\cL(\delta) = 1$ and $\cL(\delta') = s$; hence $\cL(T') = s\,\cL(T)$ with no correction term.
+        \item The image of $\cL$ is exactly $\Hpol$.
+        \item For $a, b \in \cE$: $\plus{a} \in \Dp$, $\cL(\plus{a}) = \cL(a)$, and $\plus{a} * \plus{b} = \plus{(a * b)}$.
+        \item (Jump formula) If $u$ is continuously differentiable on $[0,\infty)$, then $(\plus{u})' = \plus{(u')} + u(0)\,\delta$.
+    \end{enumerate}
+\end{fact}
+
+In $\Dp$ the system equations need \emph{no initial condition}: we look for $x \in (\Dp)^k$ and $y \in (\Dp)^m$ with
+\begin{equation}
+    \label{eq:dist-system}
+    x' = A\,x + B\,u, \qquad y = C\,x + D\,u.
+\end{equation}
+The requirement that $x$ be supported in $[0,\infty)$ says that the system is at rest before time $0$.
+
+\begin{lemma}
+    \label{lem:dist}
+    \begin{enumerate}[label=(\alph*)]
+        \item For every $u \in (\Dp)^n$, \cref{eq:dist-system} has a unique solution, and $y = h_f * u$.
+        \item $\Mat(\cL)(h_f) = D + C(sI - A)^{-1}B = \varepsilon(G_f)$.
+    \end{enumerate}
+\end{lemma}
+
+\begin{proof}
+    (a) The first equation reads $(\delta' I - \delta A) * x = B u$, an equation over the commutative ring $\Dp$.
+    Let $\Phi \coloneqq \plus{(e^{tA})}$.
+    By the jump formula $\Phi' = A\Phi + \delta I$, that is $(\delta' I - \delta A) * \Phi = \delta I$.
+    Over a commutative ring a one-sided inverse of a square matrix is two-sided, so $\delta' I - \delta A$ is invertible with inverse $\Phi$, and $x = \Phi * B u$ is the unique solution. Then $y = (C\Phi B + D\delta) * u$.
+    (b) By \cref{fact:distributions}(d) and \cref{lem:ct}(b).
+\end{proof}
+
+\begin{theorem}[Continuous time, distributions]
+    \label{thm:ct-distributions}
+    The data above form a signal model. Consequently:
+    \begin{enumerate}[label=(\alph*)]
+        \item The response of a system at rest is a functor $T \colon \LTI \to \Vect$ with $T(\R^n) = (\Dp)^n$ and $T(f)(u)$ the output of \cref{eq:dist-system}.
+        \item Multiplication by the transfer function is a functor $F \colon \LTI \to \Vect$ with $F(\R^n) = \Hpol^n$.
+        \item The Laplace transform is a natural \emph{isomorphism} $\cL \colon T \Rightarrow F$.
+        \item $T(f) = T(g)$ if and only if $G_f = G_g$.
+        \item The impulse response is literally the response to impulses: the $j$-th column of $h_f$ is $T(f)(\delta\, e_j)$.
+    \end{enumerate}
+\end{theorem}
+
+\begin{proof}
+    \Cref{fact:distributions}(a)--(c), \cref{lem:dist} and \cref{thm:model}; $\Dp$ is faithful over itself because it has a unit.
+\end{proof}
+
+\begin{proposition}[Version I sits inside version II]
+    \label{prop:embedding}
+    The map $j \colon \Ep \to \Dp$, $d\,\delta + a \mapsto d\,\delta + \plus{a}$, is an injective ring homomorphism with $\cL \circ j = \lambda$, and it sends the impulse response of version I to that of version II.
+    The inclusions $\cE^n \to (\Dp)^n$, $u \mapsto \plus{u}$, form a natural monomorphism from the functor $T$ of \cref{thm:ct-functions} to the functor $T$ of \cref{thm:ct-distributions}, compatible with the two Laplace transforms.
+\end{proposition}
+
+\begin{proof}
+    \Cref{fact:distributions}(d) gives the ring homomorphism and $\cL \circ j = \lambda$; injectivity follows from that of $\lambda$. Naturality is \cref{lem:pattern}(c) for $\varphi = j$.
+\end{proof}
+
+\begin{proposition}[Initial states are impulses]
+    \label{prop:initial}
+    Let $u \in \cE^n$, let $x_0 \in \R^k$, and let $x$ be the classical solution of $\dot{x} = Ax + Bu$, $x(0) = x_0$.
+    Then $\plus{x}$ is the unique solution in $(\Dp)^k$ of
+    \begin{equation}
+        x' = A\,x + B\,\plus{u} + x_0\,\delta .
+    \end{equation}
+    Equivalently: the system $f$ started in $x_0$ behaves as the system
+    \begin{equation}
+        \hat{f} \coloneqq \sys{\R^k}{A}{\begin{bmatrix} B & I_k \end{bmatrix}}{C}{\begin{bmatrix} D & 0 \end{bmatrix}} \colon \R^{n+k} \to \R^m
+    \end{equation}
+    started at rest, with the impulse $x_0\,\delta$ on its extra input: $\plus{y} = T(\hat{f})(\plus{u},\, x_0\,\delta)$.
+\end{proposition}
+
+\begin{proof}
+    By the jump formula, $(\plus{x})' = \plus{(\dot{x})} + x(0)\,\delta = A\,\plus{x} + B\,\plus{u} + x_0\,\delta$. Uniqueness is \cref{lem:dist}(a) for $\hat{f}$.
+\end{proof}
+
+\begin{remark}
+    So in version II the affine term of \cref{rem:functions-limits}(iii) is not a defect: it is $\varepsilon(G_{\hat{f}})$ applied to the transform $x_0$ of the impulse $x_0\,\delta$, and indeed $\varepsilon(G_{\hat{f}}) = \begin{bmatrix} \varepsilon(G_f) & C(sI - A)^{-1} \end{bmatrix}$.
+    Systems with a start state stay inside the linear, natural framework at the cost of one extra input port.
+\end{remark}
+
+\begin{remark}[Improper systems]
+    Since all rational functions lie in $\Hpol$, \cref{fact:distributions}(c) gives an embedding of the \emph{field} $\R(s)$ into $\Dp$ ($s \mapsto \delta'$, $1/s \mapsto \plus{1}$).
+    Hence $\Mat(\R(s))$ acts on distributions and contains differentiators.
+    The image of $\LTI$ is still only $\Mat(\P)$; state-space systems are proper.
+    In version II, $w = 1/s$ has become invertible.
+\end{remark}
+
+\section{Comparison}
+\label{sec:comparison}
+
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{30mm}>{\raggedright\arraybackslash}p{36mm}>{\raggedright\arraybackslash}p{38mm}>{\raggedright\arraybackslash}p{40mm}@{}}
+\toprule
+ & Discrete time & Continuous, functions & Continuous, distributions \\
+\midrule
+System equations & recursion, $x(0) = 0$ & ODE, $x(0) = 0$ & ODE in $\Dp$, no initial condition \\
+Unit of $\cA$ & the sequence $(1,0,0,\dots)$ & formal symbol & Dirac $\delta$, a signal \\
+$w$ acts as & one-step delay & integration $\int_0^t$ & integration \\
+$w$ invertible in $\cA$ & no & no & yes, inverse $\delta'$ \\
+$\cS$ faithful and free of rank 1 over $\cA$ & yes & faithful, not free & yes \\
+$\Lambda$ & natural iso & natural mono & natural iso \\
+Shift or derivative rule & $\cZ(\sigma u) = z(\cZ u - u(0))$ & $\cL(u') = s\,\cL u - u(0)$ & $\cL(T') = s\,\cL T$ \\
+Effect of a start state $x_0$ & extra term $C(I - wA)^{-1}x_0$ & extra term $C(sI - A)^{-1}x_0$ & impulse $x_0\delta$ on an extra input \\
+Proof effort & elementary & two classical theorems & distribution theory \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Discrete versus continuous.}
+The functor $G$ and the ring $\P$ are literally the same in both cases; only the time-domain model of the generator $w$ changes (delay or integrator).
+Discrete time is the setting in which the whole statement is elementary and the transform is an isomorphism; all the content of ``$Y = GU$'' is already there.
+Continuous time adds analysis but no new categorical idea.
+
+\paragraph{Functions versus distributions.}
+Version I is the minimal continuous-time statement and matches the book's present action on signals (functions on $[0,\infty)$, zero start state).
+Its price is a formal unit, a transform that is only a monomorphism, and no place for differentiation or start states.
+Version II repairs all three (\cref{thm:ct-distributions}(c),(e), \cref{prop:initial}) and contains version I (\cref{prop:embedding}), at the price of distribution theory.
+
+\begin{remark}[A purely algebraic alternative to distributions]
+    By Titchmarsh's theorem the convolution ring $\cE$ has no zero divisors, so it has a field of fractions (Mikusiński's operators), which contains a unit, $s = 1/w$, and all rational functions of $s$, with no functional analysis.
+    This is a possible ``version II$'$''. Its drawback is that operators are no longer objects living on the time axis. Not developed here.
+\end{remark}
+
+\begin{remark}[An imperfect analogy]
+    Inverting $w$ in discrete time means passing from $\pw$ to Laurent series $\R((w))$, i.e.\ to sequences that may start at a finite negative time.
+    This is not quite parallel to version II, where $\delta'$ is still supported at $t = 0$; in discrete time there is no causal inverse of the delay.
+\end{remark}
+
+\section{Further structure, and questions}
+\label{sec:questions}
+
+\paragraph{Why exponentials (heuristic).}
+A ring homomorphism $\cH \to \C$ ``evaluate at $s_0$'', composed with $\lambda$, is a character of the convolution ring; in the time domain it is pairing with $e^{-s_0 t}$ (or $z_0^{-t}$).
+Exponentials are the common eigenfunctions of all shift-invariant operators, and the transform is the simultaneous diagonalization: it turns every operator of $\cA$ into a multiplication.
+In this sense the Laplace transform is a Gelfand transform. This is stated as intuition only.
+
+\paragraph{Parallel composition.}
+By \cref{prop:G-functor}, $G$ respects stacking and equivalence, so it induces a functor $\LTI/{\sim} \to \Mat(\P)$ that preserves the monoidal product on the nose. The functors $T$ and $F$ send $\R^n \oplus \R^m$ to $\cS^n \times \cS^m$, and $\Lambda$ is compatible with this.
+We have not written out the statement ``$\Lambda$ is a monoidal natural transformation'' with all coherence data.
+
+\paragraph{Feedback.}
+The note \emph{Feedback operators on matrices} (24 November 2026) proves $G_{\mathrm{Fb}^p(f)} = \mathrm{Fb}^p_{w}(G_f)$ with $\mathrm{Fb}_w(M) = M_{11} + w\,M_{12}(I - wM_{22})^{-1}M_{21}$.
+In the present language: $\P$ is a local ring with maximal ideal $(w)$, and feedback through $w$ is always defined because $I - wM_{22}$ is invertible.
+Whether $G$ is the unique feedback-preserving functor, and the feedback axioms for $\mathrm{Fb}_w$ on $\Mat(\P)$, remain unproved.
+
+\paragraph{Bilateral transforms.}
+For signals on all of $\R$ (or $\mathbb{Z}$) the transfer function alone does not determine the operator; a region of convergence must be added, and $\lambda$ stops being an injective ring homomorphism on a single ring. Causality (support in $[0,\infty)$) is what makes the present setup work.
+
+\paragraph{Questions for the book.}
+\begin{enumerate}
+    \item \emph{Where does the functor $T$ live relative to the book's action of $\mathbf{LTI}_{\mathrm{st}}$?} $T$ is the restriction of that action to start state $0$. With start states the natural transformation survives only in version II via \cref{prop:initial}, or as an affine statement.
+    \item \emph{$\Vect$ or $\mathbf{Set}$?} The book's actions are $\mathbf{Set}$-valued. Everything here can be composed with the forgetful functor $\Vect \to \mathbf{Set}$; linearity is extra information.
+    \item \emph{Which setting is the lead example?} Discrete time needs nothing beyond power series and matches the book's action on streams. Version I matches the book's action on signals.
+    \item \emph{A naming point.} ``Equivalent'' (similarity) is strictly finer than ``same transfer function'' (\cref{cor:quotient}); the book's remark that systems with the same action need not be equivalent is the same phenomenon.
+\end{enumerate}
+
+\section{Status of the claims}
+\label{sec:status}
+
+\paragraph{Proved in this note.}
+\Cref{lem:pattern}; functoriality, stacking, invariance and fullness of $G$ (\cref{prop:G-functor,prop:full,cor:quotient}); \cref{thm:model}; the discrete-time theorem (\cref{thm:dt}) completely; \cref{lem:ct,lem:dist,prop:embedding,prop:initial} given the imported facts.
+
+\paragraph{Imported from the literature, not proved here.}
+\Cref{fact:functions} (convolution theorem, Lerch) and \cref{fact:distributions} (Schwartz's Laplace transform of distributions, including the description of the image and the convolution algebra structure). The precise function-analytic hypotheses of \cref{fact:distributions} should be checked against the cited sources before any of this goes into the book.
+
+\paragraph{Not proved.}
+\begin{itemize}[nosep]
+    \item Monoidal naturality of $\Lambda$ with all coherence data.
+    \item Feedback: axioms for $\mathrm{Fb}_w$ on $\Mat(\P)$; $G$ as a feedback functor.
+    \item The ``character'' or Gelfand-transform interpretation.
+    \item The Mikusiński version.
+    \item The piecewise-continuous and real-$s$ variants of version I.
+\end{itemize}
+
+\appendix
+\section{Symbolic checks}
+
+The following were checked with \texttt{sympy} on random integer matrices, using the book's composition formula (script \texttt{laplace-functor-check.py}, next to this note). All passed.
+\begin{enumerate}[nosep]
+    \item $G_{f \then g} = G_g G_f$; strict associativity of composition; stacking gives block-diagonal $G$.
+    \item Adding an uncontrollable state does not change $G$.
+    \item Sum construction and companion realization of $1/d$ (\cref{prop:full}).
+    \item Continuous time: $\cL(h_f \cdot u) = G_f\,\cL(u)$ for a two-state system and $u = (e^{t}\cos 2t,\ t^2)$.
+    \item With start state $x_0$ the defect is exactly $C(sI - A)^{-1}x_0$, and equals $\varepsilon(G_{\hat{f}})$ applied to $(0, x_0)$.
+    \item $\cL(u') - s\,\cL(u) = -u(0)$ on an example.
+    \item Discrete time: the simulated output agrees with $G_f\,\cZ(u)$ to order $w^{12}$; with start state the defect is $C(I - wA)^{-1}x_0$.
+\end{enumerate}
+
+\end{document}

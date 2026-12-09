@@ -1,21 +1,5 @@
 % !TEX root = chapter-standalone.tex
 
-\devel{
-    \section{Motivation and Warmups}
-    Since \SY{mappings between functors} may be rather abstract, we will first start with a concrete example.
-    Imagine you are in Boston, and can go to New York or Providence.
-    We may now define a category~$\CatC$ of cities, where morphisms are trips between the cities.
-    Let~$\CatD$ be the category of pairs of real numbers under element-wise addition, and~$\funa, \funb\colon\CatC\fto\CatD$ be functors between them.
-    $\funa$ gives us the distance and altitude difference between our starting point (Boston) and our desired destination, and~$\funb$ gives us the gas price relative to our starting point.
-
-    Now, we can create a mapping~$\ntrafoa$ mapping the distances to gas prices.
-    Thinking about it, it relates \SY{the elements of the category of distances to those of the category of prices}.
-    If we write out our categories in typical diagrams, we notice that they \SY{commute} (see \cref{def:commutative-diagram}).
-
-    \middlesag{diag_boston_nyc}
-
-    In other words, for each pair of (distance, altitude) relative to Boston, we can compute the gas price of the trip.
-}
 
 \section{Natural transformations}
 \linkvideo{spring2021-nat-trafos:diagrams} % Diagrams
@@ -177,6 +161,57 @@ The diagram in $\CatD$ is a ``commuting prism'': all faces of the prism commute.
 \subsection{Some initial examples from mathematics}
 
 \begin{example}
+    Let $\funa \colon \Set \Ctimes \Set \fto \Set$ be the functor which on objects maps any pair of sets $\tup{\setA, \setB}$ to their cartesian product $\setA \cartprod \setB$.
+    On functions, it maps any pair of functions $\tup{\mora, \morb}$ to their cartesian product $\mora \funcprod \morb$.
+
+    Consider another functor $\funb \colon \Set \Ctimes \Set \fto \Set$ which on objects maps any pair of sets $\tup{\setA, \setB}$ to their cartesian product $\setB \times \setA$ (and similarly for morphisms).
+    In other words, $\funb$ is very similar to $\funa$, however it is different in that, when forming the cartesian product, the order of the factors is swapped.
+
+    There is a natural transformation $\ntrafoa \colon \funa \nto \funb$ which expresses explicitly the relationship between $\funa$ and $\funb$.
+    Its components are these functions:
+    \begin{equation}\label{eq:symmetry-nat-trafo}
+        \defmapperiod{\ntrafoa_{\tup{\setA, \setB}}}{\setA \cartprod \setB}{\mto }{\setB \cartprod \setA}{\tup{\ela, \elb}}{\tup{\elb, \ela}}
+    \end{equation}
+
+    %Let us now check that this family of functions $\ntrafoa_{\tup{\setA, \setB}}$ does indeed define a natural transformation. For this we need to check that the naturality squares all commute. To check this, suppose $\tup{\mora, \morb} \colon \tup{\setA, \setB} \mto \tup{\setC, \setD}$ is an arbitrary morphism in $\Set \Ctimes \Set$.
+\end{example}
+
+\begin{gradedexercise}[\exname{NaturalBraiding}]
+    \label{ex:NaturalBraiding}
+
+    Consider the functor $\funa \colon \Set \Ctimes \Set \fto \Set$ defined on objects and morphisms by
+    \begin{equation}
+        \tup{\setA, \setB} \mapsto \setA \cartprod \setB \qquad \qquad \tup{\mapa, \mapb} \mapsto \mapa \funcprod \mapb,
+    \end{equation}
+    and consider as well the similar (but different!) functor  $\funb \colon \Set \Ctimes \Set \fto \Set$ defined on objects and morphisms by
+    \begin{equation}
+        \tup{\setA, \setB} \mapsto \setB \cartprod \setA \qquad \qquad \tup{\mapa, \mapb} \mapsto \mapb \funcprod \mapa.
+    \end{equation}
+
+    Now consider, for each ordered pair of sets $\tup{\setA, \setB}$, the function
+    \begin{equation}\label{eq:braiding-components}
+        \defmapperiod{
+            \braiding_{\tup{\setA, \setB}}
+        }{
+            \setA \cartprod \setB
+        }{
+            \to
+        }{
+            \setB \cartprod \setA
+        }{
+            \tup{\ela, \elb}
+        }{
+            \tup{\elb, \ela}
+        }
+    \end{equation}
+
+    Your task is to prove that the family of functions $\{ \braiding_{\tup{\setA, \setB}} \}_{\tup{\setA, \setB}}$ defines a natural transformation $\braiding \colon \funa \nto \funb$.
+
+\end{gradedexercise}
+
+\solutionof{NaturalBraiding}
+
+\begin{example}
     Consider the following two functors $\funa, \funb \colon \Set \Ctimes \Set \Ctimes \Set \fto \Set$.
     We define $\funa$ on objects by
     \begin{equation}
@@ -227,56 +262,6 @@ The diagram in $\CatD$ is a ``commuting prism'': all faces of the prism commute.
 \end{example}
 
 \todotext{J: the last paragraph of the above example needs to be edited to reflect that we already introduced associators in the chapter on sets and functions}
-
-\begin{example}
-    Let $\funa \colon \Set \Ctimes \Set \fto \Set$ be the functor which on objects maps any pair of sets $\tup{\setA, \setB}$ to their cartesian product $\setA \cartprod \setB$.
-    On functions, it maps any pair of functions $\tup{\mora, \morb}$ to their cartesian product $\mora \funcprod \morb$.
-
-    Consider another functor $\funb \colon \Set \Ctimes \Set \fto \Set$ which on objects maps any pair of sets $\tup{\setA, \setB}$ to their cartesian product $\setB \times \setA$ (and similarly for morphisms).
-    In other words, $\funb$ is very similar to $\funa$, however it is different in that, when forming the cartesian product, the order of the factors is swapped.
-
-    There is a natural transformation $\ntrafoa \colon \funa \nto \funb$ which expresses explicitly the relationship between $\funa$ and $\funb$.
-    Its components are these functions:
-    \begin{equation}\label{eq:symmetry-nat-trafo}
-        \defmapperiod{\ntrafoa_{\tup{\setA, \setB}}}{\setA \cartprod \setB}{\mto }{\setB \cartprod \setA}{\tup{\ela, \elb}}{\tup{\elb, \ela}}
-    \end{equation}
-
-    %Let us now check that this family of functions $\ntrafoa_{\tup{\setA, \setB}}$ does indeed define a natural transformation. For this we need to check that the naturality squares all commute. To check this, suppose $\tup{\mora, \morb} \colon \tup{\setA, \setB} \mto \tup{\setC, \setD}$ is an arbitrary morphism in $\Set \Ctimes \Set$.
-\end{example}
-
-\begin{gradedexercise}[\exname{NaturalBraiding}]
-
-    Consider the functor $\funa \colon \Set \Ctimes \Set \fto \Set$ defined on objects and morphisms by
-    \begin{equation}
-        \tup{\setA, \setB} \mapsto \setA \cartprod \setB \qquad \qquad \tup{\mapa, \mapb} \mapsto \mapa \funcprod \mapb,
-    \end{equation}
-    and consider as well the similar (but different!) functor  $\funb \colon \Set \Ctimes \Set \fto \Set$ defined on objects and morphisms by
-    \begin{equation}
-        \tup{\setA, \setB} \mapsto \setB \cartprod \setA \qquad \qquad \tup{\mapa, \mapb} \mapsto \mapb \funcprod \mapa.
-    \end{equation}
-
-    Now consider, for each ordered pair of sets $\tup{\setA, \setB}$, the function
-    \begin{equation}\label{eq:braiding-components}
-        \defmapperiod{
-            \braiding_{\tup{\setA, \setB}}
-        }{
-            \setA \cartprod \setB
-        }{
-            \to
-        }{
-            \setB \cartprod \setA
-        }{
-            \tup{\ela, \elb}
-        }{
-            \tup{\elb, \ela}
-        }
-    \end{equation}
-
-    Your task is to prove that the family of functions $\{ \braiding_{\tup{\setA, \setB}} \}_{\tup{\setA, \setB}}$ defines a natural transformation $\braiding \colon \funa \nto \funb$.
-
-\end{gradedexercise}
-
-\solutionof{NaturalBraiding}
 
 \begin{example}
     Consider the \SY{powerset} \SY{functor} $\powerset$ from \cref{ex:powerset_functor}.
