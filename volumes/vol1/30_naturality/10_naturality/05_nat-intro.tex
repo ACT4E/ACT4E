@@ -1,0 +1,313 @@
+% !TEX root = chapter-standalone.tex
+
+    \section{Motivation and Warmups}
+
+    Natural transformations are ``morphisms between \SY{functors}''.
+    Since this may sound rather abstract, we begin with three warm-up scenarios before giving the formal definition.
+    They highlight two ways of thinking about natural transformations: as \emph{translations} between two functors, and as \emph{uniform recipes}.
+    The thing to watch for is the same ingredients that appear in each scenario.
+    We start with two functors $\funa, \funb \colon \CatC \fto \CatD$ that have the same source and the same target.
+    Then we choose a family of morphisms of $\CatD$, one for each object of $\CatC$, which connect the values of $\funa$ to the values of $\funb$; and we ask that this family be compatible with everything that $\funa$ and $\funb$ do to the morphisms of $\CatC$.
+
+    \subsection{Natural transformations as consistent translations}
+    \label{sec:nat-warmup-translation}
+
+    A functor $\funa \colon \CatC \fto \CatD$ can be thought of as a ``picture'' of the category $\CatC$, drawn inside the category $\CatD$.
+    Two functors $\funa, \funb \colon \CatC \fto \CatD$ are then two pictures of the same thing.
+    In our first scenario, the two pictures differ only by the conventions used to draw them, such as the choice of units or of a currency, and a natural transformation will be a \emph{translation} from one convention to the other.
+
+    \paragraph{An invoice.}
+    A coffee roaster in Z\"urich sells coffee beans by weight.
+    To prepare an invoice, the roaster starts from an order (a price per unit of weight, and a quantity), computes the price of the goods, which includes a tax of $8\%$, and finally adds a flat shipping fee.
+    We record the \emph{shape} of this computation in a small category $\CatC$.
+    It has three objects,
+    \begin{equation}
+        \text{Order}, \qquad \text{Subtotal}, \qquad \text{Total},
+    \end{equation}
+    and it is the free category (\cref{sec:catsfromgraphs}) on the graph
+    \begin{equation}
+        \text{Order} \overset{\stylemorph{\mathit{price}}}{\mto} \text{Subtotal} \overset{\stylemorph{\mathit{ship}}}{\mto} \text{Total}.
+    \end{equation}
+    So the morphisms of $\CatC$ are the two steps of the computation, their composite, and the identities.
+    Note that $\CatC$ only knows the names of the steps and how they fit together; it contains no numbers.
+
+    The numbers enter through functors $\CatC \fto \Set$.
+    Recall from \cref{sec:functors-generalize-monoid-actions} that such a functor is a kind of generalized action: it provides a set for every object of $\CatC$, and a function for every morphism of $\CatC$.
+    Since every morphism of $\CatC$ is a composite of the two generating ones, it is enough to say what a functor does to those.
+
+    The roaster keeps the books in Swiss francs and kilograms.
+    This is described by a functor $\funa \colon \CatC \fto \Set$.
+    On objects, we set $\funa(\text{Order}) = \reals \cartprod \reals$, whose elements $\tup{p, q}$ we read as a unit price $p$ in francs per kilogram together with a quantity $q$ in kilograms, and
+    \begin{equation}
+        \funa(\text{Subtotal}) = \funa(\text{Total}) = \reals,
+    \end{equation}
+    whose elements we read as amounts in francs.
+    On the generating morphisms, we set
+    \begin{equation}
+        \label{eq:invoice-functor-chf}
+        \funa(\stylemorph{\mathit{price}})(\tup{p, q}) = 1.08 \, p \, q
+        \qqand
+        \funa(\stylemorph{\mathit{ship}})(x) = x + 5.
+    \end{equation}
+
+    A customer in Boston would like to see the same invoice in US dollars and pounds.
+    Let $c > 0$ be the number of dollars that one gets for one franc, and let $k \approx 2.2$ be the number of pounds in one kilogram.
+    The customer's version of the invoice is described by a second functor $\funb \colon \CatC \fto \Set$.
+    On objects, it assigns the same sets as $\funa$ does, but we now read an element $\tup{p', q'}$ of $\funb(\text{Order}) = \reals \cartprod \reals$ as a unit price in dollars per pound together with a quantity in pounds, and the elements of the other two sets as amounts in dollars.
+    On the generating morphisms, we set
+    \begin{equation}
+        \label{eq:invoice-functor-usd}
+        \funb(\stylemorph{\mathit{price}})(\tup{p', q'}) = 1.08 \, p' \, q'
+        \qqand
+        \funb(\stylemorph{\mathit{ship}})(y) = y + 5 c.
+    \end{equation}
+
+
+    \paragraph{The translation.}
+    How do we get from the Swiss version of the invoice to the American one?
+    We need a conversion for each \emph{kind} of data that appears, that is, for each object $\Obja$ of $\CatC$ a function
+    \begin{equation}
+        \ntrafoa_\Obja \colon \funa(\Obja) \sto \funb(\Obja).
+    \end{equation}
+    The appropriate conversions are
+    \begin{equation}
+        \label{eq:invoice-components}
+        \begin{gathered}
+            \ntrafoa_{\text{Order}}(\tup{p, q}) = \tup{c \, p / k, \ k \, q}, \\
+            \ntrafoa_{\text{Subtotal}}(x) = \ntrafoa_{\text{Total}}(x) = c \, x.
+        \end{gathered}
+    \end{equation}
+    Indeed, a price of $p$ francs per kilogram is a price of $c \, p / k$ dollars per pound, a quantity of $q$ kilograms is $k \, q$ pounds, and an amount of $x$ francs is $c \, x$ dollars.
+
+    Together, the two functors and the three conversions form a diagram in $\Set$ that looks like a ladder:
+    \begin{equation}
+        \label{eq:invoice-ladder}
+        \begin{tikzcd}[ampersand replacement=\&, column sep=3.2em, row sep=3em]
+            \funa(\text{Order}) \arrow[r, "\funa(\stylemorph{\mathit{price}})"] \arrow[d, "\ntrafoa_{\text{Order}}"']
+            \& \funa(\text{Subtotal}) \arrow[r, "\funa(\stylemorph{\mathit{ship}})"] \arrow[d, "\ntrafoa_{\text{Subtotal}}"']
+            \& \funa(\text{Total}) \arrow[d, "\ntrafoa_{\text{Total}}"] \\
+            \funb(\text{Order}) \arrow[r, "\funb(\stylemorph{\mathit{price}})"']
+            \& \funb(\text{Subtotal}) \arrow[r, "\funb(\stylemorph{\mathit{ship}})"']
+            \& \funb(\text{Total})
+        \end{tikzcd}
+    \end{equation}
+    The top rail is the computation in francs and kilograms, the bottom rail is the computation in dollars and pounds, and the rungs are the conversions.
+
+    The crucial point is that each of the two squares in this ladder commutes.
+    For the first square, going along the top and then down gives $c \, (1.08 \, p \, q)$, while going down and then along the bottom gives $1.08 \, (c \, p / k)(k \, q)$, which is the same number.
+    For the second square, we have $c \, (x + 5) = c \, x + 5 c$.
+    In words:
+    \begin{quote}
+        \emph{It does not matter whether we first compute and then translate, or first translate and then compute.}
+    \end{quote}
+    Since the squares can be pasted together, the same holds for the composite.
+    For example, computing the total in francs and converting it to dollars gives the same result as converting the order to dollars and pounds and then computing the total there.
+
+    A family of functions $\ntrafoa_\Obja$, one for each object of $\CatC$, for which all such squares commute, is precisely what we will call a \SY{natural transformation} from $\funa$ to $\funb$.
+    Let us record three observations about this example.
+
+    \begin{itemize}
+        \item \emph{There is one conversion for each object of $\CatC$.}
+              The translation is not a single function, but a family of functions, and its members can be quite different from each other: orders are converted differently than amounts of money.
+        \item \emph{The commutativity of the squares ties the conversions together.}
+              We could not have chosen the three functions independently of each other.
+              For example, if we convert quantities from kilograms to pounds but forget to convert the unit price from ``per kilogram'' to ``per pound'', the first square no longer commutes, and the invoice comes out wrong by a factor of $k$.
+              It is this compatibility with all the steps of the computation that makes a family of conversions into a consistent translation.
+        \item \emph{Not every reasonable-looking family of conversions qualifies.}
+              Suppose that amounts of money are converted by a bank that charges a commission $d > 0$, so that the conversion is $x \mapsto c \, x - d$ instead of $x \mapsto c \, x$.
+              Then the first square fails to commute: computing the price in francs and then converting it gives $1.08 \, c \, p \, q - d$, while converting the order and then computing the price in dollars gives $1.08 \, c \, p \, q$.
+              With such a conversion it \emph{does} matter at which stage of the computation we translate, and so it does not give a well-defined translation of the invoice as a whole.
+              (Compare with \cref{exa:compound-interest-currency}.)
+    \end{itemize}
+
+    In fact, we have met a special case of this idea before.
+    When $\CatC$ has just one object, functors $\CatC \fto \Set$ are actions of a monoid, and a family of conversions consists of a single function.
+    The condition that the squares commute then says precisely that this function is a homomorphism of actions (\cref{def:monoid-action-morphism}).
+    The changes of coordinates that we studied there are thus natural transformations in disguise.
+
+    \subsection{Sampling as a natural transformation}
+    \label{sec:nat-warmup-sampling}
+
+    In our second scenario, the source category of the two functors is the category $\Set$ itself.
+    A functor $\Set \fto \Set$ is a construction that can be carried out for \emph{every} set, and a natural transformation between two such functors will be a recipe that works in the same way for every set.
+
+    \paragraph{Signals and streams.}
+    Let $\setA$ be a set, whose elements we think of as the possible values of some quantity: for example, $\setA = \reals$ for a temperature, $\setA = \reals^3$ for the position of a drone, or $\setA = \makeset{\text{on}, \text{off}}$ for the state of a switch.
+    A \emph{signal} with values in $\setA$ is a function $u \colon \nonNegReals \sto \setA$; it tells us the value $u(t)$ of the quantity at each time $t \geq 0$.
+    A \emph{stream} with values in $\setA$ is a function $v \colon \natnumbers \sto \setA$, that is, a sequence of values $v(0), v(1), v(2), \dots$
+    Signals describe a quantity in continuous time, and streams describe it in discrete time.
+
+    Both constructions are functors $\Set \fto \Set$; in fact, both are instances of \cref{exa:exponentiation-with-a-set-functor}.
+    On objects, they are given by
+    \begin{equation}
+        \funa(\setA) = \setA^{\nonNegReals}
+        \qqand
+        \funb(\setA) = \setA^{\natnumbers},
+    \end{equation}
+    the set of all signals and the set of all streams with values in $\setA$, respectively.
+    On morphisms, both act by post-composition: given a function $\mora \colon \setA \mto \setB$, the function $\funa(\mora) \colon \setA^{\nonNegReals} \sto \setB^{\nonNegReals}$ turns a signal $u$ into the signal
+    \begin{equation}
+        \funa(\mora)(u) \colon \nonNegReals \sto \setB, \qquad t \mapsto \mora(u(t)),
+    \end{equation}
+    and similarly $\funb(\mora) \colon \setA^{\natnumbers} \sto \setB^{\natnumbers}$ turns a stream $v$ into the stream $n \mapsto \mora(v(n))$.
+    In other words, $\funa(\mora)$ and $\funb(\mora)$ apply $\mora$ at every instant of time, separately.
+    An engineer would call them \emph{memoryless} (or \emph{static}) systems: the output at a given time depends only on the input at that same time.
+    Typical examples are the conversion of a temperature from degrees Celsius to degrees Fahrenheit, a threshold $\reals \sto \makeset{\text{on}, \text{off}}$ that switches on a heater whenever the temperature is below $18$ degrees, or the function $\reals^3 \sto \reals$ that extracts the altitude from the position of a drone.
+
+    \paragraph{Sampling.}
+    A digital device cannot observe a signal at all times; it \emph{samples} it.
+    Fix a sampling period $\tau > 0$.
+    For each set $\setA$, we define a function that turns signals with values in $\setA$ into streams with values in $\setA$, by recording the value of the signal at the times $0, \tau, 2\tau, \dots$:
+    \begin{equation}
+        \label{eq:sampling-components}
+        \ntrafoa_\setA \colon \setA^{\nonNegReals} \sto \setA^{\natnumbers},
+        \qquad
+        \ntrafoa_\setA(u)(n) = u(n \tau).
+    \end{equation}
+    So we have a family of functions $\ntrafoa_\setA \colon \funa(\setA) \sto \funb(\setA)$, one for each object $\setA$ of $\Set$.
+
+    Now let $\mora \colon \setA \mto \setB$ be any function.
+    We obtain the square
+    \begin{equation}
+        \label{eq:sampling-naturality-square}
+        \begin{tikzcd}[ampersand replacement=\&, column sep=4em, row sep=3em]
+            \setA^{\nonNegReals} \arrow[r, "\funa(\mora)"] \arrow[d, "\ntrafoa_\setA"']
+            \& \setB^{\nonNegReals} \arrow[d, "\ntrafoa_\setB"] \\
+            \setA^{\natnumbers} \arrow[r, "\funb(\mora)"']
+            \& \setB^{\natnumbers}
+        \end{tikzcd}
+    \end{equation}
+    and it commutes.
+    Indeed, start with a signal $u$ in the upper left corner.
+    Going along the top and then down, we first obtain the signal $t \mapsto \mora(u(t))$, and then its samples, which form the stream $n \mapsto \mora(u(n \tau))$.
+    Going down and then along the bottom, we first obtain the stream of samples $n \mapsto u(n \tau)$, and then apply $\mora$ to each of them, which again gives the stream $n \mapsto \mora(u(n \tau))$.
+    Since this holds for every function $\mora$, the family of sampling functions is a \SY{natural transformation} from $\funa$ to $\funb$.
+
+    \paragraph{What the squares mean.}
+    Each square is a statement about a memoryless system and a sampler:
+    \begin{quote}
+        \emph{It does not matter whether we first process the signal and then sample it, or first sample it and then process the samples.}
+    \end{quote}
+    Suppose, for example, that a sensor produces a temperature signal in degrees Celsius, and that we need a stream of readings in degrees Fahrenheit.
+    We can convert the signal with an analog circuit placed before the sampler, or we can sample first and convert each reading in software.
+    The square for the conversion function $\mora \colon \reals \mto \reals$ says that the two designs produce exactly the same stream.
+    The same is true for the threshold, for the altitude of the drone, and for every other function $\mora$ between any two sets.
+
+    Let us again record some observations.
+
+    \begin{itemize}
+        \item \emph{The recipe is the same for all sets.}
+              The definition \cref{eq:sampling-components} makes no reference to what the elements of $\setA$ are: sampling only looks at \emph{when} a value occurs, never at \emph{which} value it is.
+              This is the reason why the squares commute for all functions $\mora$ whatsoever.
+              By contrast, consider an operation that does inspect the values, such as a peak detector, which records for each $n$ the maximum of a real-valued signal over the time interval from $n \tau$ to $(n + 1) \tau$ (say, for continuous signals).
+              It does not commute with the function $\mora(x) = -x$, since the maximum of $-u$ is in general not minus the maximum of $u$.
+        \item \emph{The squares only involve memoryless systems.}
+              Many systems of interest have memory: an integrator, a delay, a moving average, or more generally the LTI systems of \cref{exa:lti-action-signals}.
+              Such a system also turns signals into signals, but not by a function of the form $\funa(\mora)$, and so naturality makes no statement about it.
+              Indeed, sampling does \emph{not} commute with such systems in general: what an integrator has accumulated up to the time $n \tau$ depends on the values of the signal between the sampling times, and those are no longer available after sampling.
+        \item \emph{Information may be lost.}
+              In the invoice example, each conversion could be undone.
+              Here, many different signals have the same samples, so the functions $\ntrafoa_\setA$ are not invertible.
+              A natural transformation is a consistent way of passing from $\funa$ to $\funb$, but there need not be a way back.
+        \item \emph{There can be many natural transformations between the same two functors.}
+              Each sampling period $\tau$ gives a different natural transformation from $\funa$ to $\funb$.
+              So does every other choice of sampling times $t_0, t_1, t_2, \dots$, not necessarily equally spaced, via $u \mapsto (n \mapsto u(t_n))$.
+    \end{itemize}
+
+    \subsection{Arithmetic with sets, revisited}
+    
+    
+    Recall from the section on arithmetic with sets that, analogous to the familiar equation for numbers
+    \begin{equation}
+x \cdot y = y \cdot x
+\end{equation}
+we have, for any sets $\setA$ and $\setB$, an analogous formula, 
+\begin{equation}\label{set-prod-comm-formula}
+\setA \cartprod \setB \simeq \setB \cartprod \setA
+\end{equation}
+where ``='' is replaced by the symbol ``$\simeq$'' for `isomorphic'. We furthermore discussed how there is in fact a \emph{canonical} isomorphism 
+\begin{equation}
+\braiding_{\setA, \setB} \colon \setA \cartprod \setB \mto \setB \cartprod \setA
+\end{equation}
+which proves the formula \cref{set-prod-comm-formula}. We explained that the term ``canonical'' is an informal adjective which, in general, is used to mean ``given without any extraneous choices'', and in this case, more specifically, means ``given by a general recipe that is independent of the specific sets $\setA$ and $\setB$ involved''. This latter characterization may be understood even more precisely using the concept of natural transformation. Let us sketch how this goes, in this particular example.
+
+First of all, that $\braiding_{\setA, \setB}$ can be understood as a ``general recipe'' which ``works the same for all sets $\setA$ and $\setB$'' relies on the fact that $\braiding_{\setA, \setB}$ relates two ``systematic constructions'', namely two ways of taking the product of two sets $\setA$ and $\setB$, regardless of which specific sets are involved. These two systematic constructions are both functors -- call them $\funa$ and $\funb$, respectively -- of the type
+\begin{equation}
+\Set \times \Set \to \Set.
+\end{equation}
+On objects, they act, respectively, by
+\begin{equation}
+\funa(\tup{\setA, \setB}) = \setA \cartprod \setB \quad \quad \text{ and } \quad \quad \funb(\tup{\setA, \setB}) = \setB \cartprod \setA.
+\end{equation}
+Thus we can understand $\braiding_{\setA, \setB}$ as kind of translation from $\funa$ to $\funb$,
+\begin{equation}
+\braiding_{\setA, \setB} \colon \funa(\tup{\setA, \setB}) \mto \funb(\tup{\setA, \setB}),
+\end{equation}
+defined for any object $\tup{\setA, \setB}$ in the category $\Set \times \Set$, which is the source category of the functors $\funa$ and $\funb$.
+
+So far we have only looked at objects.
+The two functors also act on morphisms.
+A morphism in $\Set \Ctimes \Set$ from $\tup{\setA, \setB}$ to $\tup{\setC, \setD}$ is a pair $\tup{\mora, \morb}$ of functions $\mora \colon \setA \mto \setC$ and $\morb \colon \setB \mto \setD$, and the two functors map such a pair to
+\begin{equation}
+    \begin{gathered}
+        \funa(\tup{\mora, \morb}) = \mora \funcprod \morb \colon \setA \cartprod \setB \sto \setC \cartprod \setD, \\
+        \funb(\tup{\mora, \morb}) = \morb \funcprod \mora \colon \setB \cartprod \setA \sto \setD \cartprod \setC,
+    \end{gathered}
+\end{equation}
+respectively (see \cref{exa:cart-prod-functor} for the functor $\funa$; the functor $\funb$ is defined in the same way, with the order of the factors swapped).
+It is helpful to think of the functions $\mora$ and $\morb$ as ways of \emph{replacing} the elements of the sets $\setA$ and $\setB$ by other elements: they might rename them, identify some of them with each other, or map them into larger sets.
+The function $\mora \funcprod \morb$ then carries out these replacements inside pairs, entry by entry.
+
+As in the two previous scenarios, the functions $\braiding_{\setA, \setB}$, the functors $\funa$ and $\funb$, and a morphism $\tup{\mora, \morb}$ together give rise to a square:
+\begin{equation}
+    \label{eq:braiding-naturality-square-warmup}
+    \begin{tikzcd}[ampersand replacement=\&, column sep=4em, row sep=3em]
+        \setA \cartprod \setB \arrow[r, "\mora \funcprod \morb"] \arrow[d, "\braiding_{\setA, \setB}"']
+        \& \setC \cartprod \setD \arrow[d, "\braiding_{\setC, \setD}"] \\
+        \setB \cartprod \setA \arrow[r, "\morb \funcprod \mora"']
+        \& \setD \cartprod \setC
+    \end{tikzcd}
+\end{equation}
+To say that this square commutes is to say:
+\begin{quote}
+    \emph{It does not matter whether we first replace the entries of a pair and then swap them, or first swap them and then replace the entries.}
+\end{quote}
+This is indeed the case, for all sets and all functions involved; we will verify it in the next section, once we have the formal definition at hand (\cref{ex:NaturalBraiding}).
+In other words, the family of functions $\braiding_{\setA, \setB}$, one for each object $\tup{\setA, \setB}$ of $\Set \Ctimes \Set$, is a natural transformation from $\funa$ to $\funb$.
+
+\paragraph{``Canonical'' made precise in this setting.}
+We can now say more precisely what it means that the recipe for $\braiding_{\setA, \setB}$ is ``independent of the specific sets involved''.
+The recipe ``swap the two entries'' never looks at what the entries are.
+As a consequence, it is not disturbed when the entries are replaced by others, and this is exactly what the commutativity of the squares \cref{eq:braiding-naturality-square-warmup} expresses.
+Note that such a statement cannot even be formulated for a single function $\setA \cartprod \setB \sto \setB \cartprod \setA$ on its own: it is a property of the whole family, and it involves the functions between the various sets, not just the sets themselves.
+
+To see that the commutativity of the squares is a real restriction, recall the ``non-canonical'' isomorphism from the section on arithmetic with sets (\cref{eq:noncanonical-braiding}).
+For the particular sets $\setA = \makeset{0, 1, 2}$ and $\setB = \makeset{\star, \dagger}$, it is the function
+\begin{equation}
+    \mapc \colon \setA \cartprod \setB \sto \setB \cartprod \setA,
+    \qquad
+    \tup{x, y} \mapsto \tup{y, \, x + 1 \text{ mod } 3}.
+\end{equation}
+This function is a perfectly good isomorphism, and we cannot tell that anything is wrong with it by looking at it in isolation.
+But suppose that it were one member of a family which makes all the squares commute.
+Consider then the function $\mora \colon \setA \mto \setA$ which replaces every element of $\setA$ by $0$, together with the identity function $\catidat{\setB}$.
+The corresponding square has the function $\mapc$ on both of its vertical sides.
+Starting from a pair $\tup{x, y}$, replacing and then applying $\mapc$ gives
+\begin{equation}
+    \tup{x, y} \mapsto \tup{0, y} \mapsto \tup{y, 1},
+\end{equation}
+while applying $\mapc$ and then replacing gives
+\begin{equation}
+    \tup{x, y} \mapsto \tup{y, \, x + 1 \text{ mod } 3} \mapsto \tup{y, 0}.
+\end{equation}
+The results differ, so the square does not commute.
+The function $\mapc$ makes use of the fact that the elements of $\setA$ are numbers, and this is precisely what goes wrong when the elements are replaced: no family of functions that contains $\mapc$ can be a natural transformation from $\funa$ to $\funb$.
+
+In this sense, natural transformations provide a precise counterpart of the informal word ``canonical''.
+The same is true for the other canonical isomorphisms that we met when doing arithmetic with sets, such as the ones that express the associativity of the product, or the interaction of products with sums and with exponents: each of them is a family of functions that relates two functors and makes all the corresponding squares commute.
+
+\paragraph{Summary.}
+The three scenarios of this section share the same pattern.
+In each case there are two functors with the same source and the same target; there is a family of morphisms in the target category, one for each object of the source category; and for each morphism of the source category there is a square, which commutes.
+In the invoice example, the squares said that translating is compatible with computing; in the sampling example, that sampling is compatible with memoryless processing; and here, that swapping is compatible with replacing elements.
+In the next section we turn this pattern into a definition.

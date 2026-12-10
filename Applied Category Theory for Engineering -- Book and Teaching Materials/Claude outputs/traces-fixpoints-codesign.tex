@@ -1,0 +1,2447 @@
+% Traces, fixed points, and feedback in co-design
+% Report for the ACT4E book and course, 26 November 2026.
+%
+% Standalone file: compile with pdflatex (three runs for the references and the table of contents).
+% It uses only standard packages and none of the macro files of the book.
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,hmargin=25mm,vmargin=24mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{stmaryrd}
+\SetSymbolFont{stmry}{bold}{U}{stmry}{m}{n}% no bold variant of these symbols is needed
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning}
+\usepackage{graphicx}
+\PassOptionsToPackage{hyphens}{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+\crefname{equation}{}{}
+\Crefname{equation}{Equation}{Equations}
+\creflabelformat{equation}{(#2#1#3)}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{setting}[theorem]{Setting}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% ---------------------------------------------------------------- macros
+% categories
+\newcommand{\Cat}[1]{\mathbf{#1}}
+\newcommand{\Set}{\Cat{Set}}
+\newcommand{\Rel}{\Cat{Rel}}
+\newcommand{\Pos}{\Cat{Pos}}
+\newcommand{\mRel}{\Cat{mRel}}
+\newcommand{\Feas}{\Cat{Feas}}
+\newcommand{\DP}{\Cat{DP}}
+\newcommand{\CLat}{\Cat{CLat}}
+\newcommand{\wCppo}{\omega\Cat{Cppo}}
+\newcommand{\cV}{\mathcal{V}}
+\newcommand{\cC}{\mathcal{C}}
+\newcommand{\cL}{\mathcal{L}}
+% upper sets, antichains
+\newcommand{\U}{\mathsf{U}}
+\newcommand{\An}{\mathcal{A}}
+\newcommand{\pow}{\mathcal{P}}
+% composition
+\newcommand{\then}{\mathbin{\fatsemi}}
+\newcommand{\tup}[1]{\langle #1 \rangle}
+% arrows
+\DeclareRobustCommand{\profto}{\mathrel{\ooalign{\hfil$\mapstochar\mkern 5mu$\hfil\cr$\to$\cr}}}
+\newcommand{\rel}[3]{#1 \mathrel{#2} #3}
+% order
+\newcommand{\up}{\mathord{\uparrow}}
+\newcommand{\dn}{\mathord{\downarrow}}
+\newcommand{\op}{^{\mathrm{op}}}
+\DeclareMathOperator{\Min}{Min}
+\DeclareMathOperator{\Max}{Max}
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\Pre}{Pre}
+\DeclareMathOperator{\Post}{Post}
+\DeclareMathOperator{\Fix}{Fix}
+\DeclareMathOperator{\rtc}{rtc}
+\newcommand{\id}{\mathrm{id}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Rbar}{[0,\infty]}
+\newcommand{\comp}[1]{#1_{*}}
+\newcommand{\conj}[1]{#1^{*}}
+\newcommand{\dg}{^{\dagger}}
+\newcommand{\ddg}{^{\ddagger}}
+\newcommand{\lfp}{\mu}
+\newcommand{\gfp}{\nu}
+\newcommand{\defeq}{\mathrel{:=}}
+\newcommand{\file}[1]{\nolinkurl{#1}}
+\newcommand{\E}{E}
+\newcommand{\hatd}{\widehat{d}}
+% string diagrams
+\tikzset{
+    sd/.style={line width=0.6pt, >=Stealth},
+    box/.style={draw, rounded corners=1.5pt, minimum width=10mm, minimum height=10mm, inner sep=2pt, fill=black!4},
+    dot/.style={circle, fill=black, inner sep=1.3pt},
+    wire/.style={line width=0.6pt},
+    lab/.style={font=\footnotesize},
+    hasse/.style={circle, draw, fill=white, inner sep=1.2pt, minimum size=4pt},
+}
+
+\title{Traces and fixed points:\\ from relations and monotone relations to co-design}
+\author{Report for the ACT4E book and course, with full proofs:\\
+traces in $\Rel$ and $\mRel$, operators which behave like fixed-point operators,\\
+and Kleene's algorithm for feedback loops of design problems}
+\date{26 November 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+    \noindent
+    A trace on a monoidal category is an abstract feedback operator.
+    If the monoidal product is the cartesian product, traces are the same thing as well-behaved fixed-point operators (Hasegawa, Hyland).
+    The categories which matter for co-design, relations and monotone relations with the product of sets as monoidal product, are not cartesian, and their trace does not select a fixed point: it asserts that one \emph{exists}.
+    This report works out, with complete proofs, what remains of the correspondence between traces and fixed points in these categories.
+    The main results are:
+    the trace of the \emph{companion} of a monotone function is the companion of its \emph{least}-fixed-point trace, so the embedding of functions into monotone relations is a traced functor and the single trace of monotone relations contains both least fixed points (through companions) and greatest fixed points (through conjoints);
+    the ``loop'' of a design problem is the \emph{dagger} $\Tr(d \then \delta)$ of its feasibility relation, which satisfies the fixed-point equation exactly for copyable (functional) design problems, and from which the trace can be recovered;
+    Hasegawa's fixed-point operator for the adjunction between posets and monotone relations is a different operator, the greatest invariant upper set;
+    and the iteration used to solve co-design problems with loops is Kleene's iteration for the map $S \mapsto \bigcup_{x \in S} \hatd(a,x) \cap \up x$ on upper sets, whose limit is the loop of the design problem under hypotheses which we make precise.
+    Along the way we point out several gaps and errors in the sources, each with a small explicit counterexample.
+    All statements have also been tested by machine on finite examples, and the finite counterexamples have been verified by machine.
+\end{abstract}
+
+\tableofcontents
+\clearpage
+
+\section{Overview}
+\label{sec:overview}
+
+\subsection{The question}
+
+In the book, feedback is modelled by a \emph{trace} on a symmetric monoidal category: an operation which turns a morphism $u \colon A \otimes C \to B \otimes C$ into a morphism $\Tr^{C}_{A,B}(u) \colon A \to B$ by ``connecting the output $C$ to the input $C$''.
+There are two families of examples, and they look very different.
+\begin{itemize}
+    \item In categories of \emph{functions}, with the cartesian product as monoidal product, closing a loop means solving the equation $c = u_2(a,c)$ for the loop value $c$, and a trace must \emph{choose} a solution.
+          The theorem of Hasegawa and Hyland says that a trace is the same thing as a well-behaved choice of fixed points (a \emph{Conway operator}); the standard example is the least fixed point on domains.
+    \item In categories of \emph{relations}, again with the product of sets as monoidal product, the trace is $\tup{a,b} \in \Tr(M) \Leftrightarrow \exists c \colon \rel{\tup{a,c}}{M}{\tup{b,c}}$.
+          Nothing is chosen; the trace says that a loop value \emph{exists}.
+          This is the trace of the category $\mRel$ of monotone relations, that is, of design problems.
+\end{itemize}
+And yet the algorithm which solves co-design problems with loops \cite{censi} computes a \emph{least fixed point}, by Kleene's iteration.
+The question of this report is how these things fit together: what is the relation between the trace of $\Rel$ and $\mRel$ and operators which behave like fixed-point operators, and why, and when, does the least-fixed-point iteration compute the trace?
+
+\subsection{The answers}
+
+\paragraph{1. The dagger of a trace (\cref{sec:dagger}).}
+The common structure of the two families is a cartesian category $\cV$ of ``functions'' sitting inside a traced category $\cC$: $\Set$ inside $\Rel$, posets and monotone functions inside $\mRel$, or $\cV = \cC$.
+It provides copy morphisms $\delta_X \colon X \to X \otimes X$, and with them the \emph{dagger}
+\begin{equation*}
+    f\dg = \Tr^{X}_{A,X}(f \then \delta_X) \colon A \to X \qquad \text{for } f \colon A \otimes X \to X .
+\end{equation*}
+We prove, for all such situations at once: the dagger is natural in $A$; it satisfies the fixed-point equation $f\dg = \delta_A \then (\id_A \otimes f\dg) \then f$, and dinaturality, for \emph{copyable} $f$; the trace of a ``separable'' morphism is given by the formula $\Tr(\delta \then (k \otimes f)) = \delta \then (\id \otimes f\dg) \then k$; and the trace can be recovered from the dagger (\cref{lem:tap,prop:separable,thm:dagger,prop:trace-from-dagger}).
+
+\paragraph{2. The cartesian case (\cref{sec:cartesian}).}
+If $\cV = \cC$, every morphism is copyable and separable, and the general statements become the theorem of Hasegawa and Hyland (\cref{thm:hasegawa-hyland}), which we prove in full, with a shorter argument for the Beki\v{c} property than in the sources.
+Least fixed points on complete lattices, and on pointed $\omega$-complete posets, form a Conway operator (\cref{prop:lfp-conway}).
+
+\paragraph{3. Relations and monotone relations (\cref{sec:mrel}).}
+In $\mRel$ the dagger of $d \colon A \otimes X \profto X$ is the upper closure of the set of \emph{exact loop values} $\{ x \mid \rel{\tup{a,x}}{d}{x} \}$; in $\Rel$, for the graph of a function, it is the set of all fixed points.
+The copyable design problems are the functional ones.
+The main theorem (\cref{thm:main}) is:
+\begin{quote}
+    \emph{For a monotone function $u \colon A \times X \to B \times X$ with least prefixed points, the trace of its companion is the companion of the least-fixed-point trace: $\tup{a,b} \in \Tr^{X}(\comp{u})$ if and only if $u_1(a, \lfp(u_2(a,-))) \leq b$.}
+\end{quote}
+So the embedding of functions into monotone relations by companions is a traced functor (\cref{cor:companion-traced}), and dually conjoints give greatest fixed points (\cref{thm:main-dual}).
+The reason is simple and worth remembering: the trace of the companion of $u$ collects all \emph{prefixed} points of $u_2(a,-)$, and the closure conditions of monotone relations make the least one absorb all the others.
+In $\Rel$ there is no order to do this, and all fixed points remain visible.
+
+\paragraph{4. Hasegawa's operator (\cref{sec:hasegawa}).}
+Using the adjunction between posets and monotone relations (the upper set monad), Hasegawa's construction gives a second operator $d\ddg$, which satisfies the fixed-point equation for all $d$.
+We compute it: $d\ddg$ relates $a$ to the greatest upper set $S$ with $S = d_a[S]$ (\cref{thm:ddagger-mrel}).
+It contains the dagger, in general strictly; \cref{tab:comparison} compares the two.
+
+\paragraph{5. Uniformity (\cref{sec:uniformity}).}
+Least fixed points are the unique uniform fixed points (Plotkin; \cref{thm:plotkin}).
+In $\mRel$, one half of the uniformity principle holds for all companions, the other half for all conjoints, and companions of left adjoints are strict (\cref{prop:lax-uniformity}).
+
+\paragraph{6. Co-design (\cref{sec:codesign}).}
+Censi's ``loop'' of a design problem is the dagger of its feasibility relation (\cref{prop:loop-is-dagger}); so it is in general \emph{not} a fixed point in the category of design problems, but it is one for functional design problems, where the closed loop has the minimal requirement $u_1(a,\lfp(u_2(a,-)))$ (\cref{thm:functional-loop}).
+
+\paragraph{7. Kleene's algorithm (\cref{sec:kleene}).}
+After proving Kleene's theorem, we analyse the iteration
+\begin{equation*}
+    S \ \mapsto\ \Phi_a(S) = \bigcup_{x \in S} \hatd(a,x) \cap \up x
+\end{equation*}
+on upper sets, started at $S_0 = X$.
+It is always \emph{sound}: every iterate contains the feasible set $\widehat{d\dg}(a)$ of the loop (\cref{thm:soundness}).
+The feasible set is the least fixed point of $\Phi_a$ (for reverse inclusion) if $X$ is well-founded or under a closedness condition (\cref{thm:exactness}), and the iteration converges to this least fixed point under a finiteness condition, which holds for finite posets, for $\N^k$, and for directed-complete posets with finite antichains and Scott-continuous $\hatd$ (\cref{thm:convergence}).
+In terms of antichains the iteration is $R \mapsto \Min \bigcup_{r \in R} \up h(r) \cap \up r$ (\cref{prop:antichain-iteration}).
+In the language of item 4: the limit of the iteration is Hasegawa's operator applied to the design problem $d_a \cap {\leq}$, and the theorem says that for such ``deflationary'' relations it agrees with the dagger (\cref{prop:kleene-hasegawa}).
+
+\subsection{Corrections to the sources}
+
+The request for this report asked for a critical reading.
+The following points are established in \cref{sec:kleene,sec:notes}, each with an explicit small counterexample.
+\begin{itemize}
+    \item The formula for the iteration on antichains in \cite[Def.~22]{censi}, read literally (with the antichain $h(r)$ instead of the upper set $\up h(r)$), defines a non-monotone map whose iteration can end at ``infeasible'' for a feasible problem (\cref{exa:literal}, a design problem on four points).
+          The numerical example of the paper uses the correct map.
+    \item The proof that the loop is a least fixed point uses a false lemma \cite[Lemma~6]{censi}; the statement itself is correct for well-founded posets (\cref{prop:antichain-iteration,prop:literal}), and can fail otherwise (\cref{exa:no-exactness}).
+    \item Scott-continuity of $h$ and completeness of the posets do not imply that Kleene's iteration converges to the least fixed point in $\omega$ steps (\cref{exa:tree}), nor that the loop is again Scott-continuous (\cref{exa:scott}); so \cite[Prop.~4, Thm.~1]{censi} need additional hypotheses.
+          Both examples use infinite antichains.
+    \item The poset of antichains of a directed-complete poset need not be directed-complete, and $h$ need not be monotone if upper sets are not generated by their minimal elements (\cref{sec:notes}).
+    \item The sequences of the numerical example for $c = 1$ and $c = 2$ in \cite{censi} are misprinted.
+\end{itemize}
+In the parts of Hasegawa's work which we use we found no errors; \cite{ponto-shulman} has a few misprints (\cref{sec:notes}).
+
+\subsection{How to read this report}
+
+\Cref{sec:orders,sec:traces} fix notation.
+\Cref{sec:dagger} is the abstract core; it uses only the conditions of a trace.
+A reader who is mainly interested in co-design can read the definition of the dagger in \cref{sec:dagger}, then \cref{sec:mrel}, \cref{sec:codesign}, and \cref{sec:kleene}; these use \cref{sec:dagger} only through the explicit formula of \cref{prop:dagger-mrel}.
+\Cref{sec:cartesian,sec:hasegawa,sec:uniformity} relate the material to the literature on traces and fixed-point operators.
+All proofs are complete, with two exceptions which are stated explicitly: the general, parametrized form of Hasegawa's theorem (\cref{thm:hasegawa-general}), which we prove only for $A = I$ and, with parameters, for $\mRel$; and the facts that $\mRel$ is a symmetric monoidal category and that its trace is unique, for which we refer to the book, to \cite{note}, and to \cite{hasegawa-closed}.
+
+For teaching, the following three examples carry most of the message: the vehicle and its battery (\cref{exa:vehicle}), where the trace of a functional design problem is a geometric series; the four-point design problem of \cref{exa:literal}, where two requirements need each other; and the example on $\N \times \N$ at the end of \cref{sec:kleene}.
+
+\section{Orders, monotone relations, and fixed points}
+\label{sec:orders}
+
+This section fixes notation.
+It follows the conventions of the book and of the note \cite{note}: composition is written in diagrammatic order, $f \then g$ means ``first $f$, then $g$'', and a design problem goes from \emph{functionalities} to \emph{requirements}.
+
+\subsection{Posets and upper sets}
+
+Let $P$ be a poset.
+For $S \subseteq P$ we write $\up S = \{ y \mid \exists x \in S \colon x \leq y \}$ and $\dn S = \{ y \mid \exists x \in S \colon y \leq x \}$, and $\up x = \up\{x\}$, $\dn x = \dn\{x\}$.
+A subset $S$ is an \emph{upper set} if $S = \up S$ and a \emph{lower set} if $S = \dn S$.
+We write $\U P$ for the set of upper sets of $P$, ordered by \emph{reverse} inclusion:
+\begin{equation*}
+    S \leq_{\U P} S' \quad :\Longleftrightarrow \quad S \supseteq S'.
+\end{equation*}
+So the least element of $\U P$ is $P$, the greatest element is $\emptyset$, the supremum of a family is its intersection, and the infimum is its union.
+In particular $\U P$ is a complete lattice.
+The map $P \to \U P$, $x \mapsto \up x$, is monotone and reflects the order; this is the reason for the reverse inclusion.
+
+An \emph{antichain} is a subset whose elements are pairwise incomparable; $\An P$ denotes the set of antichains of $P$, and $\Min S$ denotes the set of minimal elements of a subset $S$, which is an antichain.
+A poset is \emph{well-founded} if every non-empty subset has a minimal element (equivalently, assuming dependent choice, if it has no infinite strictly decreasing sequence).
+Finite posets, $\N^k$, and $\N^k$ with a top element added are well-founded; $\Z$, $[0,1]$ and $\Rbar$ are not.
+
+\begin{lemma}[\cite{note}]
+    \label{lem:antichains}
+    Let $P$ be a well-founded poset.
+    Then $S = \up \Min S$ for every upper set $S$, and $\Min \up R = R$ for every antichain $R$.
+    So $\up \colon \An P \to \U P$ and $\Min \colon \U P \to \An P$ are mutually inverse bijections.
+\end{lemma}
+\begin{proof}
+    Let $s \in S$.
+    The set $S \cap \dn s$ has a minimal element $m$, and $m$ is minimal in $S$, because an element of $S$ below $m$ lies in $S \cap \dn s$.
+    So $s \in \up \Min S$.
+    The second statement holds in every poset: an element of $\up R$ which is minimal in $\up R$ must be an element of $R$, and an element $r \in R$ is minimal in $\up R$ because $r' \leq y \leq r$ with $r' \in R$ forces $r' = y = r$.
+\end{proof}
+
+We transport the order of $\U P$ to antichains: $R \leq_{\An P} R'$ if and only if $\up R \supseteq \up R'$.
+This is the order on antichains (``Pareto fronts'') used in \cite{censi}.
+If $P$ is not well-founded, $\up \colon \An P \to \U P$ is still injective, but not surjective: the upper set $(0,1]$ of $[0,1]$ has no minimal elements.
+
+\subsection{Monotone relations, companions, conjoints}
+
+\begin{definition}
+    Let $P$ and $Q$ be posets.
+    A \emph{monotone relation} $M \colon P \profto Q$ is a subset $M \subseteq P \times Q$ such that
+    \begin{equation*}
+        p' \leq p, \quad \rel{p}{M}{q}, \quad q \leq q' \qquad \text{imply} \qquad \rel{p'}{M}{q'}.
+    \end{equation*}
+    For $p \in P$ and $S \subseteq P$ we write
+    \begin{equation*}
+        \widehat{M}(p) = \{\, q \in Q \mid \rel{p}{M}{q} \,\} \in \U Q,
+        \qquad
+        M[S] = \{\, q \in Q \mid \exists p \in S \colon \rel{p}{M}{q} \,\} = \textstyle\bigcup_{p \in S} \widehat{M}(p).
+    \end{equation*}
+\end{definition}
+
+The composite of $M \colon P \profto Q$ and $N \colon Q \profto R$ is $M \then N = \{ \tup{p,r} \mid \exists q \colon \rel{p}{M}{q} \text{ and } \rel{q}{N}{r} \}$, and the identity of $P$ is the order relation $\{ \tup{p,p'} \mid p \leq p' \}$.
+This defines the category $\mRel$ of posets and monotone relations.
+In co-design, a monotone relation $d \colon F \profto R$ is the \emph{feasibility relation} of a design problem: $\rel{f}{d}{r}$ means that the functionality $f$ can be provided with the requirement $r$.
+In the book this category is called $\Feas$, and it is isomorphic to the category $\DP$ of design problems; in this report we say \emph{design problem} for a morphism of $\mRel$.
+The full subcategory of $\mRel$ on the discrete posets (those in which $x \leq y$ only if $x = y$) is the category $\Rel$ of sets and relations.
+So every statement about $\mRel$ below contains a statement about $\Rel$.
+
+\begin{lemma}[\cite{note}]
+    \label{lem:hat}
+    The assignment $M \mapsto \widehat{M}$ is a bijection between monotone relations $P \profto Q$ and monotone functions $P \to \U Q$.
+    Moreover $\widehat{M \then N}(p) = N[\widehat{M}(p)]$.
+\end{lemma}
+\begin{proof}
+    $M$ is closed upward in $Q$ if and only if all the sets $\widehat{M}(p)$ are upper sets, and closed downward in $P$ if and only if $p' \leq p$ implies $\widehat{M}(p') \supseteq \widehat{M}(p)$, that is, $\widehat{M}(p') \leq_{\U Q} \widehat{M}(p)$.
+    The formula for the composite is the definition of composition.
+\end{proof}
+
+\begin{definition}
+    Let $g \colon P \to Q$ be a monotone function.
+    Its \emph{companion} $\comp{g} \colon P \profto Q$ and its \emph{conjoint} $\conj{g} \colon Q \profto P$ are the monotone relations
+    \begin{equation*}
+        \rel{p}{\comp{g}}{q} \ :\Longleftrightarrow\ g(p) \leq q,
+        \qquad\qquad
+        \rel{q}{\conj{g}}{p} \ :\Longleftrightarrow\ q \leq g(p).
+    \end{equation*}
+\end{definition}
+
+So $\widehat{\comp{g}}(p) = \up g(p)$: the companion of $g$ is the design problem with a single minimal requirement $g(p)$ for each functionality $p$.
+For discrete posets, $\comp{g}$ is the graph of $g$ and $\conj{g}$ is its converse.
+
+\begin{lemma}
+    \label{lem:companion-functor}
+    \begin{enumerate}[label=(\alph*)]
+        \item $\comp{(g \then g')} = \comp{g} \then \comp{g'}$ and $\comp{(\id_P)} = \id_P$; so $g \mapsto \comp{g}$ is an identity-on-objects functor $\Pos \to \mRel$.
+              Dually $\conj{(g \then g')} = \conj{g'} \then \conj{g}$.
+        \item The functor $g \mapsto \comp{g}$ is faithful: $\comp{g} = \comp{k}$ implies $g = k$.
+        \item For monotone functions $g \colon P \to Q$ and $k \colon Q \to P$: $\comp{g} = \conj{k}$ if and only if $g$ is left adjoint to $k$, that is, $g(p) \leq q \Leftrightarrow p \leq k(q)$ for all $p$, $q$.
+    \end{enumerate}
+\end{lemma}
+\begin{proof}
+    (a) $\rel{p}{(\comp{g} \then \comp{g'})}{r}$ means that there is $q$ with $g(p) \leq q$ and $g'(q) \leq r$.
+    If so, $g'(g(p)) \leq g'(q) \leq r$; conversely take $q = g(p)$.
+    The other statements are similar.
+    (b) $\up g(p) = \up k(p)$ implies $g(p) = k(p)$ by antisymmetry.
+    (c) is the definition.
+\end{proof}
+
+\paragraph{Monoidal structure.}
+The product $P \times Q$ of posets, with the componentwise order, is the monoidal product $P \otimes Q$ of $\mRel$; for $M \colon P \profto Q$ and $N \colon P' \profto Q'$, the relation $M \otimes N$ relates $\tup{p,p'}$ to $\tup{q,q'}$ if and only if $\rel{p}{M}{q}$ and $\rel{p'}{N}{q'}$.
+The unit is the one-element poset $I = \{\ast\}$, and the braiding is the companion of the swap: $\tup{p,q}$ is related by $\sigma_{P,Q}$ to $\tup{q',p'}$ if and only if $p \leq p'$ and $q \leq q'$.
+Clearly $\comp{(g \times g')} = \comp{g} \otimes \comp{g'}$.
+
+\begin{remark}[Strictness]
+    \label{rem:strict}
+    Like all the sources, we suppress the associativity and unit isomorphisms of monoidal categories from the notation, and treat $(A \otimes B) \otimes C = A \otimes (B \otimes C)$ and $A \otimes I = A$ as equalities.
+    In the book this is literally correct: there one works in the \emph{tuple} versions of $\Set$, $\Pos$, $\Rel$, $\mRel$, whose objects are tuples of sets or posets and whose monoidal product is concatenation, and these are symmetric \emph{strict} monoidal categories.
+    All definitions and proofs below are written for symmetric strict monoidal categories and can be read in the tuple versions without change.
+    Elements of $A \otimes C = A \times C$ are written $\tup{a,c}$.
+\end{remark}
+
+\subsection{Fixed points}
+
+\begin{definition}
+    Let $g \colon X \to X$ be a monotone function on a poset.
+    An element $x$ is a \emph{fixed point} if $g(x) = x$, a \emph{prefixed point} if $g(x) \leq x$, and a \emph{postfixed point} if $x \leq g(x)$.
+    We write $\Fix(g)$, $\Pre(g)$, $\Post(g)$ for the sets of these.
+    A \emph{least prefixed point} of $g$ is a least element of $\Pre(g)$; it is unique if it exists and we denote it by $\lfp g$.
+    Dually, $\gfp g$ denotes the greatest postfixed point, if it exists.
+\end{definition}
+
+\begin{lemma}
+    \label{lem:lpp-is-lfp}
+    If $\lfp g$ exists, then it is a fixed point of $g$, and hence the least fixed point of $g$.
+    Dually for $\gfp g$.
+\end{lemma}
+\begin{proof}
+    From $g(\lfp g) \leq \lfp g$ and monotonicity, $g(g(\lfp g)) \leq g(\lfp g)$, so $g(\lfp g)$ is a prefixed point, and therefore $\lfp g \leq g(\lfp g)$.
+    Every fixed point is a prefixed point, so $\lfp g$ is below every fixed point.
+\end{proof}
+
+\begin{remark}
+    \label{rem:lfp-not-lpp}
+    The converse fails: a least fixed point need not be a least prefixed point.
+    Let $X = \Z \sqcup \{u\}$, where $u$ is incomparable with all integers, $g(n) = n - 1$ and $g(u) = u$.
+    Then $u$ is the only fixed point, but every integer is a prefixed point and none of them is above $u$.
+    What the trace of monotone relations ``sees'' is the set of prefixed points (\cref{thm:main}); this is why least prefixed points, and not least fixed points, are the right notion below.
+    In the two standard situations where least fixed points are known to exist, they are least prefixed points:
+\end{remark}
+
+\begin{theorem}[Knaster--Tarski]
+    \label{thm:tarski}
+    Let $X$ be a complete lattice and $g \colon X \to X$ a monotone function.
+    Then $\lfp g = \bigwedge \Pre(g)$ and $\gfp g = \bigvee \Post(g)$ exist.
+\end{theorem}
+\begin{proof}
+    Let $m = \bigwedge \Pre(g)$.
+    For every $x \in \Pre(g)$ we have $m \leq x$, hence $g(m) \leq g(x) \leq x$.
+    So $g(m)$ is a lower bound of $\Pre(g)$, that is, $g(m) \leq m$.
+    Thus $m \in \Pre(g)$, and it is the least element of $\Pre(g)$ by construction.
+    The second statement is the first one for the opposite order.
+\end{proof}
+
+The second situation is that of Kleene's theorem: if $X$ is an $\omega$-complete poset with a least element $\bot$ and $g$ preserves suprema of increasing sequences, then $\lfp g = \sup_n g^n(\bot)$.
+This is \cref{thm:kleene} in the last section, which is devoted to it.
+
+\begin{definition}
+    \label{def:param-lfp}
+    Let $g \colon A \times X \to X$ be a monotone function between posets, and write $g_a = g(a,-) \colon X \to X$.
+    We say that $g$ \emph{has parametrized least prefixed points} if $\lfp(g_a)$ exists for every $a \in A$, and we then write
+    \begin{equation*}
+        \lfp g \colon A \to X, \qquad a \mapsto \lfp(g_a).
+    \end{equation*}
+\end{definition}
+
+\begin{lemma}
+    \label{lem:param-lfp-monotone}
+    If $g \colon A \times X \to X$ has parametrized least prefixed points, then $\lfp g \colon A \to X$ is monotone.
+\end{lemma}
+\begin{proof}
+    Let $a \leq a'$.
+    Then $g(a, \lfp(g_{a'})) \leq g(a', \lfp(g_{a'})) \leq \lfp(g_{a'})$, so $\lfp(g_{a'})$ is a prefixed point of $g_a$, and therefore $\lfp(g_a) \leq \lfp(g_{a'})$.
+\end{proof}
+
+\section{Traced monoidal categories}
+\label{sec:traces}
+
+\subsection{The definition}
+
+Let $\tup{\cC, \otimes, I, \sigma}$ be a symmetric strict monoidal category (\cref{rem:strict}).
+The following definition is the one of Joyal, Street, and Verity \cite{jsv} in the form used in the book and in \cite{note}; it agrees with \cite[Def.~6.1.1]{hasegawa-thesis}, \cite[App.~B]{hasegawa-uniformity}, and \cite[Def.~5.12]{ponto-shulman}, up to the side on which the traced object is written.
+
+\begin{definition}
+    \label{def:trace}
+    A \emph{trace} on $\cC$ is a family of functions
+    \begin{equation*}
+        \Tr^{C}_{A,B} \colon \cC(A \otimes C, B \otimes C) \to \cC(A, B),
+    \end{equation*}
+    one for each triple of objects, which satisfies the following conditions, for all morphisms for which the two sides are defined.
+    \begin{align}
+        \label{eq:ax-nat-A}
+        & \text{Naturality in $A$:} &
+        \Tr^{C}_{A',B}\bigl((v \otimes \id_C) \then u\bigr) & = v \then \Tr^{C}_{A,B}(u)
+        && (v \colon A' \to A) \\
+        \label{eq:ax-nat-B}
+        & \text{Naturality in $B$:} &
+        \Tr^{C}_{A,B'}\bigl(u \then (v \otimes \id_C)\bigr) & = \Tr^{C}_{A,B}(u) \then v
+        && (v \colon B \to B') \\
+        \label{eq:ax-dinat}
+        & \text{Dinaturality in $C$:} &
+        \Tr^{C}_{A,B}\bigl(u \then (\id_B \otimes v)\bigr) & = \Tr^{C'}_{A,B}\bigl((\id_A \otimes v) \then u\bigr)
+        && (v \colon C' \to C) \\
+        \label{eq:ax-van-1}
+        & \text{Vanishing I:} &
+        \Tr^{I}_{A,B}(u) & = u \\
+        \label{eq:ax-van-2}
+        & \text{Vanishing II:} &
+        \Tr^{C}_{A,B}\bigl(\Tr^{D}_{A \otimes C, B \otimes C}(u)\bigr) & = \Tr^{C \otimes D}_{A,B}(u) \\
+        \label{eq:ax-sup}
+        & \text{Superposing:} &
+        \Tr^{C}_{E \otimes A, F \otimes B}(v \otimes u) & = v \otimes \Tr^{C}_{A,B}(u)
+        && (v \colon E \to F) \\
+        \label{eq:ax-yank}
+        & \text{Yanking:} &
+        \Tr^{C}_{C,C}(\sigma_{C,C}) & = \id_C
+    \end{align}
+    In \cref{eq:ax-nat-A,eq:ax-nat-B,eq:ax-sup} we have $u \colon A \otimes C \to B \otimes C$; in \cref{eq:ax-dinat}, $u \colon A \otimes C \to B \otimes C'$; in \cref{eq:ax-van-1}, $u \colon A \to B$; and in \cref{eq:ax-van-2}, $u \colon A \otimes C \otimes D \to B \otimes C \otimes D$.
+\end{definition}
+
+\begin{figure}[ht]
+    \centering
+    \begin{tikzpicture}[sd]
+        \node[box, minimum height=14mm] (u) at (0,0) {$u$};
+        \draw[wire] (-1.6,0.35) node[left, lab] {$A$} -- (u.west |- 0,0.35);
+        \draw[wire] (u.east |- 0,0.35) -- (1.6,0.35) node[right, lab] {$B$};
+        \draw[wire, rounded corners=5pt] (u.east |- 0,-0.35) -- (1.0,-0.35) -- (1.0,-1.15) -- (-1.0,-1.15) -- (-1.0,-0.35) -- (u.west |- 0,-0.35);
+        \node[lab] at (0,-1.38) {$C$};
+        \node at (3.1,0) {$=$};
+        \node[box, minimum width=22mm, minimum height=10mm] (t) at (5.6,0) {$\Tr^{C}_{A,B}(u)$};
+        \draw[wire] (3.8,0) node[left, lab] {$A$} -- (t.west);
+        \draw[wire] (t.east) -- (7.4,0) node[right, lab] {$B$};
+    \end{tikzpicture}
+    \caption{The trace closes a loop: the output of type $C$ of $u \colon A \otimes C \to B \otimes C$ is fed back into its input of type $C$.}
+    \label{fig:trace}
+\end{figure}
+
+The picture to keep in mind is \cref{fig:trace}.
+The conditions say that the picture may be read naively: boxes which do not touch the loop may be moved out of it (naturality), a box on the loop wire may be slid around the loop (dinaturality), a loop on a trivial wire is no loop, two loops are one loop on the product, a loop does not interact with a wire which runs in parallel, and a loop which merely crosses itself can be pulled straight (yanking).
+
+\begin{definition}
+    \label{def:traced-functor}
+    Let $\cC$ and $\cC'$ be symmetric strict monoidal categories, each equipped with a trace.
+    A strict symmetric monoidal functor $G \colon \cC \to \cC'$ is \emph{traced} if $G\bigl(\Tr^{C}_{A,B}(u)\bigr) = \Tr^{GC}_{GA,GB}(Gu)$ for all $u \colon A \otimes C \to B \otimes C$.
+\end{definition}
+
+\subsection{The trace of monotone relations}
+
+\begin{proposition}
+    \label{prop:mrel-trace}
+    For posets $A$, $B$, $C$ and a monotone relation $M \colon A \otimes C \profto B \otimes C$, let
+    \begin{equation}
+        \label{eq:mrel-trace}
+        \Tr^{C}_{A,B}(M) = \{\, \tup{a,b} \mid \exists\, c \in C \colon \rel{\tup{a,c}}{M}{\tup{b,c}} \,\}.
+    \end{equation}
+    \begin{enumerate}[label=(\alph*)]
+        \item $\Tr^{C}_{A,B}(M)$ is a monotone relation $A \profto B$, and $\tup{a,b} \in \Tr^{C}_{A,B}(M)$ if and only if there are $c' \leq c$ in $C$ with $\rel{\tup{a,c}}{M}{\tup{b,c'}}$.
+        \item These operators form a trace on $\mRel$.
+        \item They restrict to a trace on $\Rel$, given by the same formula \cref{eq:mrel-trace}.
+    \end{enumerate}
+\end{proposition}
+
+The proof is a direct verification; it is given in \cref{app:mrel-trace}.
+The second form of the trace in (a) is the one which appears in co-design: the loop is closed by the constraint ``the requirement $c'$ on the loop wire is at most the functionality $c$ provided on the loop wire''.
+
+\begin{remark}[Duals]
+    \label{rem:duals}
+    The category $\mRel$ is compact closed: the dual of a poset $C$ is $C\op$, and \cref{eq:mrel-trace} is the \emph{canonical trace} $(\id_A \otimes \mathrm{coev}) \then (M \otimes \id) \then (\id_B \otimes \sigma) \then (\id_B \otimes \mathrm{ev})$ built from the evaluation and coevaluation relations; this is carried out in the book.
+    On a compact closed category the canonical trace is the \emph{only} trace \cite[Prop.~B.1]{hasegawa-closed}.
+    We do not use duals in this report: the explicit formula \cref{eq:mrel-trace} and the conditions of \cref{def:trace} are all we need.
+\end{remark}
+
+\begin{remark}[The trace as a statement of existence]
+    \label{rem:existence}
+    For $A = B = I$, a morphism $M \colon C \profto C$ has a trace $\Tr^{C}_{I,I}(M) \colon I \profto I$, which is one of the two relations on a one-element set, ``true'' or ``false'': it is true if and only if $\rel{c}{M}{c}$ for some $c$.
+    For the graph of a function $g \colon C \to C$ between sets, the trace is the truth value of ``$g$ has a fixed point'' \cite[Ex.~3.11]{ponto-shulman}.
+    So the trace of $\Rel$ does not \emph{choose} a fixed point; it records whether there is one.
+    With parameters, $\tup{a,b} \in \Tr^{C}_{A,B}(M)$ says that there is a value $c$ on the loop wire which is reproduced by $M$, when $a$ is put in and $b$ is taken out.
+    We call such a $c$ a \emph{loop value} for $\tup{a,b}$.
+\end{remark}
+
+\subsection{Categories with finite products}
+
+A category $\cV$ with finite products is a symmetric monoidal category, with the product as monoidal product and the terminal object $1$ as unit; following \cref{rem:strict} we treat it as strict.
+We write $\pi_1 \colon A \times B \to A$ and $\pi_2 \colon A \times B \to B$ for the projections, $\tup{f,g} \colon C \to A \times B$ for the pairing of $f \colon C \to A$ and $g \colon C \to B$, $\Delta_A = \tup{\id_A,\id_A}$ for the diagonal, and $!_A \colon A \to 1$ for the unique morphism.
+For a morphism $u \colon A \times X \to B \times X$ we write
+\begin{equation*}
+    u_1 = u \then \pi_1 \colon A \times X \to B, \qquad u_2 = u \then \pi_2 \colon A \times X \to X,
+\end{equation*}
+so that $u = \tup{u_1, u_2}$.
+The examples are $\Set$, $\Pos$, and the subcategories of $\Pos$ in \cref{sec:cartesian}.
+The categories $\Rel$ and $\mRel$ are \emph{not} of this kind: the product of sets is a monoidal product on them, but it is not the categorical product (for instance, the one-element set is not terminal in $\Rel$).
+
+\section{Copying, and the dagger of a trace}
+\label{sec:dagger}
+
+In a category with finite products one can turn a trace into a fixed-point operator, because one can \emph{copy} the value on the loop wire: one copy is fed back, the other one is the output.
+Copying is also available in $\Rel$ and $\mRel$, although these categories are not cartesian, because sets and posets with \emph{functions} form a cartesian category which sits inside them.
+This is the situation studied by Hasegawa \cite[Sec.~7.2]{hasegawa-thesis} (``cartesian-center traced monoidal categories'') and by Ponto and Shulman \cite[Sec.~1 and Def.~4.5]{ponto-shulman} (``trace with respect to a diagonal'').
+In this section we develop its elementary theory in general.
+Everything in the later sections is an application.
+
+\begin{setting}
+    \label{set:copy}
+    Throughout this section,
+    \begin{itemize}
+        \item $\cV$ is a category with finite products, regarded as a symmetric strict monoidal category;
+        \item $\cC$ is a symmetric strict monoidal category with a trace $\Tr$;
+        \item $J \colon \cV \to \cC$ is a strict symmetric monoidal functor which is the identity on objects.
+    \end{itemize}
+    For an object $X$ we write
+    \begin{equation*}
+        \delta_X \defeq J(\Delta_X) \colon X \to X \otimes X, \qquad e_X \defeq J(!_X) \colon X \to I,
+    \end{equation*}
+    and call them the \emph{copy} and \emph{discard} morphisms of $X$.
+\end{setting}
+
+\begin{example}
+    \label{exa:settings}
+    \begin{enumerate}[label=(\alph*)]
+        \item $\cV = \cC$ a category with finite products and a trace, $J$ the identity functor.
+        \item $\cV = \Set$, $\cC = \Rel$, and $J$ sends a function to its graph.
+              Then $\delta_X$ relates $x$ to $\tup{x,x}$, and $e_X$ relates every $x$ to $\ast$.
+        \item $\cV = \Pos$, $\cC = \mRel$, and $J(g) = \comp{g}$ is the companion (\cref{lem:companion-functor}).
+              Then
+              \begin{equation}
+                  \label{eq:mrel-copy}
+                  \rel{x}{\delta_X}{\tup{x_1,x_2}} \iff x \leq x_1 \text{ and } x \leq x_2,
+                  \qquad
+                  \rel{x}{e_X}{\ast} \text{ for all } x.
+              \end{equation}
+              Example (b) is the restriction of (c) to discrete posets.
+    \end{enumerate}
+\end{example}
+
+Since $J$ is a strict symmetric monoidal functor, identities between the structure morphisms of $\cV$ are transported to $\cC$.
+We shall use the following ones.
+
+\begin{lemma}
+    \label{lem:copy-identities}
+    For all objects $A$ and $X$:
+    \begin{enumerate}[label=(\alph*)]
+        \item $\delta_{A \otimes X} = (\delta_A \otimes \delta_X) \then (\id_A \otimes \sigma_{A,X} \otimes \id_X)$;
+        \item $\delta_X \then (e_X \otimes \id_X) = \id_X = \delta_X \then (\id_X \otimes e_X)$;
+        \item $e_{A \otimes X} = e_A \otimes e_X$ and $e_I = \id_I$.
+    \end{enumerate}
+\end{lemma}
+\begin{proof}
+    In $\cV$ we have $\Delta_{A \times X} = (\Delta_A \times \Delta_X) \then (\id_A \times \sigma_{A,X} \times \id_X)$, $\Delta_X \then (!_X \times \id_X) = \id_X = \Delta_X \then (\id_X \times {!_X})$, $!_{A \times X} = {!_A} \times {!_X}$, and $!_1 = \id_1$, by the universal property of products.
+    Apply $J$.
+\end{proof}
+
+\begin{definition}
+    \label{def:copyable}
+    A morphism $f \colon X \to Y$ of $\cC$ is \emph{copyable} if $f \then \delta_Y = \delta_X \then (f \otimes f)$, and \emph{discardable} if $f \then e_Y = e_X$.
+\end{definition}
+
+Every morphism of the form $J(g)$ is copyable and discardable, because $\Delta$ and $!$ are natural in $\cV$.
+In \cref{exa:settings}(a) every morphism is copyable and discardable.
+The copyable and discardable morphisms of $\Rel$ and $\mRel$ are determined in \cref{prop:copyable-mrel}.
+
+\begin{definition}
+    \label{def:dagger}
+    For a morphism $f \colon A \otimes X \to X$ of $\cC$, the \emph{dagger} of $f$ is
+    \begin{equation*}
+        f\dg \defeq \Tr^{X}_{A,X}(f \then \delta_X) \colon A \to X.
+    \end{equation*}
+\end{definition}
+
+\begin{figure}[ht]
+    \centering
+    \begin{tikzpicture}[sd]
+        % left: dagger
+        \node[box] (f) at (0,0) {$f$};
+        \node[dot] (c) at (1.3,0) {};
+        \draw[wire] (-1.6,0.25) node[left, lab] {$A$} -- (f.west |- 0,0.25);
+        \draw[wire] (f.east) -- (c);
+        \draw[wire, rounded corners=5pt] (c) -- (1.7,0.35) -- (2.6,0.35) node[right, lab] {$X$};
+        \draw[wire, rounded corners=5pt] (c) -- (1.7,-0.35) -- (2.0,-0.35) -- (2.0,-1.1) -- (-1.0,-1.1) -- (-1.0,-0.25) -- (f.west |- 0,-0.25);
+        \node[lab] at (0.5,-1.33) {$X$};
+        \node at (0.5,-1.95) {$f\dg = \Tr^{X}(f \then \delta_X)$};
+        % right: tap before f
+        \begin{scope}[xshift=7.2cm]
+            \node[box] (g) at (0.6,-0.25) {$f$};
+            \node[dot] (d) at (-0.9,-0.5) {};
+            \draw[wire] (-2.3,0.0) node[left, lab] {$A$} -- (g.west |- 0,0.0);
+            \draw[wire] (d) -- (g.west |- 0,-0.5);
+            \draw[wire, rounded corners=5pt] (d) -- (-0.6,0.75) -- (2.6,0.75) node[right, lab] {$X$};
+            \draw[wire, rounded corners=5pt] (g.east) -- (2.0,-0.25) -- (2.0,-1.35) -- (-1.7,-1.35) -- (-1.7,-0.5) -- (d);
+            \node[lab] at (0.2,-1.58) {$X$};
+            \node at (0.2,-2.2) {the same morphism, by \cref{lem:tap}};
+        \end{scope}
+        \node at (3.9,-0.2) {$=$};
+    \end{tikzpicture}
+    \caption{The dagger of $f \colon A \otimes X \to X$. The dot is the copy morphism $\delta_X$. One may copy the loop value after $f$ (left) or before $f$ (right).}
+    \label{fig:dagger}
+\end{figure}
+
+See \cref{fig:dagger}.
+In a category of sets and functions one would read the left picture as ``$x = f(a,x)$, output $x$'': the dagger is meant to be a fixed point of $f$.
+The first lemma says that it does not matter where the loop is tapped.
+
+\begin{lemma}[Generalized yanking]
+    \label{lem:gen-yank}
+    For every morphism $k \colon A \to X$ of $\cC$, $\Tr^{X}_{A,X}\bigl((k \otimes \id_X) \then \sigma_{X,X}\bigr) = k$.
+\end{lemma}
+\begin{proof}
+    By naturality in $A$ \cref{eq:ax-nat-A} and yanking \cref{eq:ax-yank}, the left-hand side is $k \then \Tr^{X}_{X,X}(\sigma_{X,X}) = k$.
+\end{proof}
+
+\begin{lemma}[Tap lemma]
+    \label{lem:tap}
+    For every morphism $f \colon A \otimes X \to X$ of $\cC$, let
+    \begin{equation*}
+        w_f \defeq (\id_A \otimes \delta_X) \then (\sigma_{A,X} \otimes \id_X) \then (\id_X \otimes f) \colon A \otimes X \to X \otimes X .
+    \end{equation*}
+    Then $\Tr^{X}_{A,X}(w_f) = f\dg$.
+\end{lemma}
+
+In $\Set$, $w_f$ is the function $\tup{a,x} \mapsto \tup{x, f(a,x)}$, whereas $f \then \delta_X$ is $\tup{a,x} \mapsto \tup{f(a,x), f(a,x)}$.
+
+\begin{proof}
+    Let $h = (\sigma_{A,X} \otimes \id_X) \then (\id_X \otimes f) \colon A \otimes X \otimes X \to X \otimes X$, so that $w_f = (\id_A \otimes \delta_X) \then h$.
+    We regard $h$ as a morphism $A \otimes C \to B \otimes C'$ with $C = X \otimes X$, $B = X$, $C' = X$.
+    Then
+    \begin{align*}
+        \Tr^{X}_{A,X}(w_f)
+        & = \Tr^{X}_{A,X}\bigl((\id_A \otimes \delta_X) \then h\bigr) \\
+        & = \Tr^{X \otimes X}_{A,X}\bigl(h \then (\id_X \otimes \delta_X)\bigr)
+        && \text{dinaturality \cref{eq:ax-dinat} for $v = \delta_X$} \\
+        & = \Tr^{X \otimes X}_{A,X}\bigl((\sigma_{A,X} \otimes \id_X) \then (\id_X \otimes (f \then \delta_X))\bigr) \\
+        & = \Tr^{X}_{A,X}\Bigl(\Tr^{X}_{A \otimes X, X \otimes X}\bigl((\sigma_{A,X} \otimes \id_X) \then (\id_X \otimes (f \then \delta_X))\bigr)\Bigr)
+        && \text{vanishing II \cref{eq:ax-van-2}} \\
+        & = \Tr^{X}_{A,X}\Bigl(\sigma_{A,X} \then \Tr^{X}_{X \otimes A, X \otimes X}\bigl(\id_X \otimes (f \then \delta_X)\bigr)\Bigr)
+        && \text{naturality in $A$ \cref{eq:ax-nat-A}} \\
+        & = \Tr^{X}_{A,X}\bigl(\sigma_{A,X} \then (\id_X \otimes f\dg)\bigr)
+        && \text{superposing \cref{eq:ax-sup}} \\
+        & = \Tr^{X}_{A,X}\bigl((f\dg \otimes \id_X) \then \sigma_{X,X}\bigr)
+        && \text{naturality of $\sigma$} \\
+        & = f\dg
+        && \text{\cref{lem:gen-yank}.}
+    \end{align*}
+    Note that copyability of $f$ is not used: in the second step, dinaturality is applied to the morphism $\delta_X$, and a trace is dinatural with respect to all morphisms.
+\end{proof}
+
+The next statement computes the trace of all morphisms $A \otimes X \to B \otimes X$ which are obtained by copying the input and then applying one morphism to produce the output and another one to produce the new loop value.
+In a category with finite products, every morphism $u \colon A \times X \to B \times X$ is of this form, namely $u = \Delta_{A \times X} \then (u_1 \times u_2)$.
+
+\begin{proposition}[Separable loops]
+    \label{prop:separable}
+    For morphisms $k \colon A \otimes X \to B$ and $f \colon A \otimes X \to X$ of $\cC$,
+    \begin{equation}
+        \label{eq:separable}
+        \Tr^{X}_{A,B}\bigl(\delta_{A \otimes X} \then (k \otimes f)\bigr) = \delta_A \then (\id_A \otimes f\dg) \then k .
+    \end{equation}
+\end{proposition}
+
+In words: to close the loop, first compute the dagger of the part $f$ which produces the loop value, and then evaluate the output part $k$ at the input and at this value.
+
+\begin{proof}
+    We have $\delta_{A \otimes X} \then (k \otimes f) = \delta_{A \otimes X} \then (\id_{A \otimes X} \otimes f) \then (k \otimes \id_X)$, so by naturality in $B$ \cref{eq:ax-nat-B},
+    \begin{equation*}
+        \Tr^{X}_{A,B}\bigl(\delta_{A \otimes X} \then (k \otimes f)\bigr) = \Tr^{X}_{A, A \otimes X}\bigl(\delta_{A \otimes X} \then (\id_{A \otimes X} \otimes f)\bigr) \then k .
+    \end{equation*}
+    By \cref{lem:copy-identities}(a) and the interchange law,
+    \begin{align*}
+        \delta_{A \otimes X} \then (\id_{A \otimes X} \otimes f)
+        & = (\delta_A \otimes \delta_X) \then (\id_A \otimes \sigma_{A,X} \otimes \id_X) \then (\id_A \otimes \id_X \otimes f) \\
+        & = (\delta_A \otimes \id_X) \then \bigl(\id_A \otimes [(\id_A \otimes \delta_X) \then (\sigma_{A,X} \otimes \id_X) \then (\id_X \otimes f)]\bigr) \\
+        & = (\delta_A \otimes \id_X) \then (\id_A \otimes w_f),
+    \end{align*}
+    with $w_f$ as in \cref{lem:tap}.
+    Hence, by naturality in $A$, superposing, and \cref{lem:tap},
+    \begin{equation*}
+        \Tr^{X}_{A, A \otimes X}\bigl((\delta_A \otimes \id_X) \then (\id_A \otimes w_f)\bigr)
+        = \delta_A \then \bigl(\id_A \otimes \Tr^{X}_{A,X}(w_f)\bigr)
+        = \delta_A \then (\id_A \otimes f\dg). \qedhere
+    \end{equation*}
+\end{proof}
+
+\begin{theorem}[Properties of the dagger]
+    \label{thm:dagger}
+    In \cref{set:copy}, the dagger has the following properties.
+    \begin{enumerate}[label=(\alph*)]
+        \item \emph{Naturality in $A$, for all morphisms.}
+              For $f \colon A \otimes X \to X$ and $v \colon A' \to A$ in $\cC$,
+              \begin{equation*}
+                  \bigl((v \otimes \id_X) \then f\bigr)\dg = v \then f\dg .
+              \end{equation*}
+        \item \emph{Dinaturality in $X$, for copyable morphisms.}
+              For $f \colon A \otimes X \to Y$ in $\cC$ and a copyable $g \colon Y \to X$,
+              \begin{equation*}
+                  (f \then g)\dg = \bigl((\id_A \otimes g) \then f\bigr)\dg \then g .
+              \end{equation*}
+        \item \emph{Fixed-point equation, for copyable morphisms.}
+              For a copyable $f \colon A \otimes X \to X$,
+              \begin{equation}
+                  \label{eq:fixed-point-equation}
+                  f\dg = \delta_A \then (\id_A \otimes f\dg) \then f .
+              \end{equation}
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    (a) $\bigl((v \otimes \id_X) \then f\bigr)\dg = \Tr^{X}\bigl((v \otimes \id_X) \then f \then \delta_X\bigr) = v \then \Tr^{X}(f \then \delta_X)$ by naturality in $A$.
+
+    (b) Since $g$ is copyable,
+    \begin{equation*}
+        f \then g \then \delta_X = f \then \delta_Y \then (g \otimes g) = f \then \delta_Y \then (\id_Y \otimes g) \then (g \otimes \id_X).
+    \end{equation*}
+    Hence
+    \begin{align*}
+        (f \then g)\dg
+        & = \Tr^{X}_{A,Y}\bigl(f \then \delta_Y \then (\id_Y \otimes g)\bigr) \then g
+        && \text{naturality in $B$} \\
+        & = \Tr^{Y}_{A,Y}\bigl((\id_A \otimes g) \then f \then \delta_Y\bigr) \then g
+        && \text{dinaturality for $v = g$} \\
+        & = \bigl((\id_A \otimes g) \then f\bigr)\dg \then g .
+    \end{align*}
+
+    (c) Since $f$ is copyable, $f \then \delta_X = \delta_{A \otimes X} \then (f \otimes f)$.
+    Now apply \cref{prop:separable} with $k = f$.
+\end{proof}
+
+\begin{remark}
+    \label{rem:not-fixed-point}
+    For morphisms which are not copyable, (b) and (c) fail in general; see \cref{exa:no-fixed-point-eq}.
+    This is what Hasegawa means when he writes that the ``easier construction'' $\Tr^{X}(f \then \delta_X)$ ``does not work as a fixed point operator'' \cite[p.~87]{hasegawa-thesis}.
+    Part (c) for $A = I$ is the ``fixed point property'' of \cite[Cor.~5.3]{ponto-shulman}.
+    \Cref{thm:dagger} makes precise how far the easier construction does work, and this is exactly what is needed for co-design, where the dagger is the ``loop'' operation (\cref{prop:loop-is-dagger}).
+\end{remark}
+
+Finally, the trace can be recovered from the dagger, also when $\cC$ is not cartesian.
+The idea is to enlarge the loop: instead of looping only $X$, loop $B \otimes X$, ignoring the fed-back value of type $B$.
+
+\begin{proposition}[The trace in terms of the dagger]
+    \label{prop:trace-from-dagger}
+    For every morphism $u \colon A \otimes X \to B \otimes X$ of $\cC$, let $\tilde u \defeq (\id_A \otimes e_B \otimes \id_X) \then u \colon A \otimes (B \otimes X) \to B \otimes X$.
+    Then
+    \begin{equation*}
+        \Tr^{X}_{A,B}(u) = \tilde u\dg \then (\id_B \otimes e_X).
+    \end{equation*}
+\end{proposition}
+\begin{proof}
+    By \cref{lem:copy-identities}(a), naturality of $\sigma$, and \cref{lem:copy-identities}(b),
+    \begin{equation*}
+        \delta_{B \otimes X} \then (\id_B \otimes e_X \otimes \id_B \otimes \id_X)
+        = (\delta_B \otimes \delta_X) \then (\id_B \otimes \id_B \otimes e_X \otimes \id_X)
+        = \delta_B \otimes \id_X .
+    \end{equation*}
+    Therefore, writing $t = \Tr^{X}_{A,B}(u)$ and $u' = \tilde u \then (\delta_B \otimes \id_X) = (\id_A \otimes e_B \otimes \id_X) \then u \then (\delta_B \otimes \id_X)$, a morphism $A \otimes B \otimes X \to B \otimes B \otimes X$,
+    \begin{align*}
+        \tilde u\dg \then (\id_B \otimes e_X)
+        & = \Tr^{B \otimes X}_{A,B}\bigl(\tilde u \then \delta_{B \otimes X} \then (\id_B \otimes e_X \otimes \id_{B \otimes X})\bigr)
+        && \text{naturality in $B$} \\
+        & = \Tr^{B \otimes X}_{A,B}(u') \\
+        & = \Tr^{B}_{A,B}\bigl(\Tr^{X}_{A \otimes B, B \otimes B}(u')\bigr)
+        && \text{vanishing II} \\
+        & = \Tr^{B}_{A,B}\bigl((\id_A \otimes e_B) \then t \then \delta_B\bigr)
+        && \text{naturality in $A$ and $B$} \\
+        & = \Tr^{I}_{A,B}\bigl(t \then \delta_B \then (\id_B \otimes e_B)\bigr)
+        && \text{dinaturality for $v = e_B$} \\
+        & = t
+        && \text{vanishing I, \cref{lem:copy-identities}(b).} \qedhere
+    \end{align*}
+\end{proof}
+
+So, in \cref{set:copy}, the trace and the dagger determine each other.
+This is the precise form of the statement, used in \cite[Sec.~VI]{censi} and in the draft chapter of the book on solving co-design problems, that it is enough to consider loops ``in Conway form''.
+
+\section{The cartesian case: traces are fixed-point operators}
+\label{sec:cartesian}
+
+We now specialize \cref{set:copy} to \cref{exa:settings}(a): $\cV = \cC$ is a category with finite products, and $J$ is the identity.
+Then $\delta_X = \Delta_X$, every morphism is copyable, and every morphism $u \colon A \times X \to B \times X$ is separable, $u = \Delta_{A \times X} \then (u_1 \times u_2)$.
+The result is the theorem of Hasegawa and Hyland \cite[Thm.~7.1.1]{hasegawa-thesis}, \cite[Thm.~3.3]{hasegawa-closed}, \cite[Thm.~1.1]{ponto-shulman}.
+
+\subsection{The theorem of Hasegawa and Hyland}
+
+\begin{definition}
+    \label{def:conway}
+    Let $\cV$ be a category with finite products.
+    A \emph{Conway operator} on $\cV$ is a family of functions
+    \begin{equation*}
+        (-)\dg \colon \cV(A \times X, X) \to \cV(A, X),
+    \end{equation*}
+    one for each pair of objects, with the following properties.
+    \begin{enumerate}[label=(\Alph*), start=6]
+        \item \emph{Fixed-point equation.}
+              For $f \colon A \times X \to X$: $f\dg = \tup{\id_A, f\dg} \then f$.
+    \end{enumerate}
+    \begin{enumerate}[label=(\Alph*), start=14]
+        \item \emph{Naturality in $A$.}
+              For $f \colon A \times X \to X$ and $v \colon A' \to A$: $\bigl((v \times \id_X) \then f\bigr)\dg = v \then f\dg$.
+    \end{enumerate}
+    \begin{enumerate}[label=(\Alph*), start=4]
+        \item \emph{Dinaturality in $X$.}
+              For $f \colon A \times X \to Y$ and $g \colon Y \to X$: $(f \then g)\dg = \bigl((\id_A \times g) \then f\bigr)\dg \then g$.
+    \end{enumerate}
+    \begin{enumerate}[label=(\Alph*), start=2]
+        \item \emph{Beki\v{c} property.}
+              For $f \colon A \times X \times Y \to X$ and $g \colon A \times X \times Y \to Y$, let $g\dg \colon A \times X \to Y$ be the dagger of $g$ with parameter object $A \times X$, and let $F = \tup{\id_{A \times X}, g\dg} \then f \colon A \times X \to X$.
+              Then
+              \begin{equation*}
+                  \tup{f,g}\dg = \tup{F\dg,\ \tup{\id_A, F\dg} \then g\dg} \colon A \to X \times Y .
+              \end{equation*}
+    \end{enumerate}
+\end{definition}
+
+In $\Set$-like notation: (F) says $f\dg(a) = f(a, f\dg(a))$; (D) says that the chosen fixed point of $x \mapsto g(f(a,x))$ is $g$ applied to the chosen fixed point of $y \mapsto f(a,g(y))$; and (B) says that a simultaneous fixed point $\tup{x,y}$ of $\tup{f,g}$ may be computed by first solving $y = g(a,x,y)$ for $y$ with $x$ as a parameter, and then solving $x = f(a,x,y(x))$.
+
+\begin{remark}
+    These are the conditions 1--4 of \cite[Thm.~7.1.1]{hasegawa-thesis}.
+    Other axiomatizations are equivalent: (N) together with the parametrized form of (D) and the \emph{diagonal property} $(f\dg)\dg = ((\id_A \times \Delta_X) \then f)\dg$ for $f \colon A \times X \times X \to X$ \cite{hasegawa-thesis,simpson-plotkin}.
+    We do not use this equivalence.
+    The name ``Conway operator'' is the one of \cite{hasegawa-closed}.
+\end{remark}
+
+\begin{theorem}[Hasegawa, Hyland]
+    \label{thm:hasegawa-hyland}
+    Let $\cV$ be a category with finite products.
+    \begin{enumerate}[label=(\alph*)]
+        \item If $\Tr$ is a trace on $\cV$, then $f\dg \defeq \Tr^{X}_{A,X}(f \then \Delta_X)$ is a Conway operator on $\cV$.
+        \item If $(-)\dg$ is a Conway operator on $\cV$, then
+              \begin{equation}
+                  \label{eq:trace-from-conway}
+                  \Tr^{X}_{A,B}(u) \defeq \tup{\id_A, u_2\dg} \then u_1 \qquad (u \colon A \times X \to B \times X)
+              \end{equation}
+              is a trace on $\cV$.
+        \item The constructions of (a) and (b) are inverse to each other.
+    \end{enumerate}
+\end{theorem}
+
+The key to the proof is that \cref{eq:trace-from-conway} holds in every traced category with finite products; this is \cite[Lemma~A.2.1]{hasegawa-thesis}, and for us it is a special case of \cref{prop:separable}.
+
+\begin{lemma}
+    \label{lem:trace-formula-cartesian}
+    Let $\Tr$ be a trace on a category $\cV$ with finite products, and $f\dg = \Tr^{X}_{A,X}(f \then \Delta_X)$.
+    Then $\Tr^{X}_{A,B}(u) = \tup{\id_A, u_2\dg} \then u_1$ for every $u \colon A \times X \to B \times X$.
+\end{lemma}
+\begin{proof}
+    Apply \cref{prop:separable} to $k = u_1$ and $f = u_2$: the left-hand side of \cref{eq:separable} is $\Tr^{X}(\Delta_{A \times X} \then (u_1 \times u_2)) = \Tr^{X}(u)$, and the right-hand side is $\Delta_A \then (\id_A \times u_2\dg) \then u_1 = \tup{\id_A, u_2\dg} \then u_1$.
+\end{proof}
+
+\begin{proof}[Proof of \cref{thm:hasegawa-hyland}]
+    (a) (N), (D), and (F) are \cref{thm:dagger}(a), (b), (c), since all morphisms are copyable and $\delta_A \then (\id_A \otimes f\dg) = \tup{\id_A, f\dg}$.
+    For (B), let $f$, $g$, and $F$ be as in the statement, and consider
+    \begin{equation*}
+        w \defeq \tup{f,g} \then \Delta_{X \times Y} = \tup{f, g, f, g} \colon A \times X \times Y \to X \times Y \times X \times Y .
+    \end{equation*}
+    By definition and by vanishing II,
+    \begin{equation*}
+        \tup{f,g}\dg = \Tr^{X \times Y}_{A, X \times Y}(w) = \Tr^{X}_{A, X \times Y}\bigl(\Tr^{Y}_{A \times X,\, X \times Y \times X}(w)\bigr).
+    \end{equation*}
+    For the inner trace we apply \cref{lem:trace-formula-cartesian} with parameter object $A \times X$, output object $X \times Y \times X$, and loop object $Y$; then $w_1 = \tup{f,g,f}$ and $w_2 = g$, so
+    \begin{equation*}
+        \Tr^{Y}(w) = \tup{\id_{A \times X}, g\dg} \then \tup{f, g, f} = \tup{F,\ \tup{\id_{A \times X}, g\dg} \then g,\ F} = \tup{F, g\dg, F},
+    \end{equation*}
+    where the last step is (F) for $g$.
+    For the outer trace we apply \cref{lem:trace-formula-cartesian} to $w' = \tup{F, g\dg, F} \colon A \times X \to (X \times Y) \times X$, with $w'_1 = \tup{F, g\dg}$ and $w'_2 = F$:
+    \begin{equation*}
+        \Tr^{X}(w') = \tup{\id_A, F\dg} \then \tup{F, g\dg} = \tup{\tup{\id_A, F\dg} \then F,\ \tup{\id_A, F\dg} \then g\dg} = \tup{F\dg,\ \tup{\id_A, F\dg} \then g\dg},
+    \end{equation*}
+    by (F) for $F$.
+    This is (B).
+
+    (b) Let $(-)\dg$ be a Conway operator and define $\Tr$ by \cref{eq:trace-from-conway}.
+    We check the seven conditions of \cref{def:trace}.
+
+    \emph{Naturality in $A$.}
+    Let $v \colon A' \to A$ and $u' = (v \times \id_X) \then u$.
+    Then $u'_1 = (v \times \id_X) \then u_1$ and $u'_2 = (v \times \id_X) \then u_2$, and $(u'_2)\dg = v \then u_2\dg$ by (N).
+    Hence
+    \begin{equation*}
+        \Tr^{X}(u') = \tup{\id_{A'}, v \then u_2\dg} \then (v \times \id_X) \then u_1 = \tup{v, v \then u_2\dg} \then u_1 = v \then \tup{\id_A, u_2\dg} \then u_1 = v \then \Tr^{X}(u).
+    \end{equation*}
+
+    \emph{Naturality in $B$.}
+    For $v \colon B \to B'$ and $u' = u \then (v \times \id_X)$ we have $u'_1 = u_1 \then v$ and $u'_2 = u_2$, so $\Tr^{X}(u') = \tup{\id_A, u_2\dg} \then u_1 \then v = \Tr^{X}(u) \then v$.
+
+    \emph{Dinaturality.}
+    Let $u \colon A \times X \to B \times X'$ and $v \colon X' \to X$, with components $u_1 \colon A \times X \to B$ and $u_2 \colon A \times X \to X'$.
+    Then
+    \begin{align*}
+        \Tr^{X}\bigl(u \then (\id_B \times v)\bigr) & = \tup{\id_A, (u_2 \then v)\dg} \then u_1, \\
+        \Tr^{X'}\bigl((\id_A \times v) \then u\bigr) & = \tup{\id_A, ((\id_A \times v) \then u_2)\dg} \then (\id_A \times v) \then u_1
+        = \tup{\id_A, ((\id_A \times v) \then u_2)\dg \then v} \then u_1,
+    \end{align*}
+    and these agree by (D), applied to $f = u_2$ and $g = v$.
+
+    \emph{Vanishing I.}
+    For $X = 1$ and $u \colon A \to B$ we have $u_1 = u$, and $u_2\dg \colon A \to 1$ is the unique morphism, so $\Tr^{1}(u) = u$.
+
+    \emph{Vanishing II.}
+    Let $u = \tup{u_B, u_X, u_Y} \colon A \times X \times Y \to B \times X \times Y$.
+    On the one hand, $\Tr^{X \times Y}(u) = \tup{\id_A, \tup{u_X,u_Y}\dg} \then u_B$.
+    On the other hand, $\Tr^{Y}_{A \times X, B \times X}(u) = \tup{\id_{A \times X}, u_Y\dg} \then \tup{u_B, u_X} = \tup{V_B, V_X}$ with $V_B = \tup{\id_{A \times X}, u_Y\dg} \then u_B$ and $V_X = \tup{\id_{A \times X}, u_Y\dg} \then u_X$, so
+    \begin{equation*}
+        \Tr^{X}\bigl(\Tr^{Y}(u)\bigr) = \tup{\id_A, V_X\dg} \then V_B = \tup{\id_A, V_X\dg} \then \tup{\id_{A \times X}, u_Y\dg} \then u_B .
+    \end{equation*}
+    By (B), applied to $f = u_X$ and $g = u_Y$ (so that $F = V_X$), $\tup{u_X,u_Y}\dg = \tup{V_X\dg,\ \tup{\id_A, V_X\dg} \then u_Y\dg}$, and therefore
+    \begin{equation*}
+        \tup{\id_A, \tup{u_X,u_Y}\dg} = \tup{\id_A,\ V_X\dg,\ \tup{\id_A, V_X\dg} \then u_Y\dg} = \tup{\id_A, V_X\dg} \then \tup{\id_{A \times X}, u_Y\dg}.
+    \end{equation*}
+    So the two sides agree.
+
+    \emph{Superposing.}
+    Let $v \colon E \to F$ and $u \colon A \times X \to B \times X$.
+    The components of $v \times u \colon E \times A \times X \to F \times B \times X$ are $(v \times u)_1 = v \times u_1$ and $(v \times u)_2 = (\pi_2 \times \id_X) \then u_2$, where $\pi_2 \colon E \times A \to A$.
+    By (N), $((\pi_2 \times \id_X) \then u_2)\dg = \pi_2 \then u_2\dg$.
+    Hence
+    \begin{equation*}
+        \Tr^{X}(v \times u) = \tup{\id_{E \times A}, \pi_2 \then u_2\dg} \then (v \times u_1) = \tup{\pi_1 \then v,\ \pi_2 \then \tup{\id_A, u_2\dg} \then u_1} = v \times \Tr^{X}(u).
+    \end{equation*}
+
+    \emph{Yanking.}
+    The components of $\sigma_{X,X} \colon X \times X \to X \times X$ are $(\sigma_{X,X})_1 = \pi_2$ and $(\sigma_{X,X})_2 = \pi_1$.
+    By (F), $\pi_1\dg = \tup{\id_X, \pi_1\dg} \then \pi_1 = \id_X$.
+    Hence $\Tr^{X}(\sigma_{X,X}) = \tup{\id_X, \id_X} \then \pi_2 = \id_X$.
+
+    (c) Start with a trace $\Tr$, form $(-)\dg$ as in (a), and then $\Tr'$ as in (b).
+    Then $\Tr' = \Tr$ by \cref{lem:trace-formula-cartesian}.
+    Conversely, start with a Conway operator $(-)\dg$, form $\Tr$ as in (b), and then $f^{\dagger'} = \Tr^{X}(f \then \Delta_X) = \Tr^{X}(\tup{f,f})$.
+    By \cref{eq:trace-from-conway} and (F), $f^{\dagger'} = \tup{\id_A, f\dg} \then f = f\dg$.
+\end{proof}
+
+\begin{remark}
+    The proof of the Beki\v{c} property given here is shorter than the one in \cite[App.~A.2]{hasegawa-thesis}, because \cref{lem:trace-formula-cartesian} is applied twice instead of passing through the diagonal property.
+    The verification in (b) follows \cite{hasegawa-thesis}.
+\end{remark}
+
+\subsection{Least fixed points form a Conway operator}
+\label{sec:lfp-conway}
+
+\begin{definition}
+    \label{def:lfp-category}
+    A \emph{category of posets with least fixed points} is a subcategory $\cL$ of $\Pos$ such that
+    \begin{enumerate}[label=(\roman*)]
+        \item $\cL$ contains the one-element poset, and with $P$ and $Q$ also $P \times Q$, the projections, and the pairing $\tup{f,g}$ of any two of its morphisms with the same source, so that these are finite products in $\cL$;
+        \item every morphism $g \colon A \times X \to X$ of $\cL$ has parametrized least prefixed points (\cref{def:param-lfp}), and $\lfp g \colon A \to X$ is a morphism of $\cL$.
+    \end{enumerate}
+\end{definition}
+
+\begin{example}
+    \label{exa:lfp-categories}
+    \begin{enumerate}[label=(\alph*)]
+        \item The category $\CLat$ of complete lattices and \emph{all} monotone functions: least prefixed points exist by \cref{thm:tarski}, and $\lfp g$ is monotone by \cref{lem:param-lfp-monotone}.
+        \item The category $\wCppo$ of pointed $\omega$-complete posets and $\omega$-continuous functions: least prefixed points exist by Kleene's theorem (\cref{thm:kleene}), and $\lfp g$ is $\omega$-continuous by \cref{prop:kleene-param}.
+              The same holds for directed-complete posets with least element and Scott-continuous functions (the ``CPOs'' of \cite{censi}).
+        \item The category of finite posets with a least element and monotone functions (a full subcategory of (b)).
+    \end{enumerate}
+\end{example}
+
+\begin{proposition}
+    \label{prop:lfp-conway}
+    Let $\cL$ be a category of posets with least fixed points.
+    Then $g \mapsto \lfp g$ is a Conway operator on $\cL$.
+    The corresponding trace is
+    \begin{equation}
+        \label{eq:lfp-trace}
+        \Tr^{X}_{A,B}(u)(a) = u_1\bigl(a, \lfp(u_2(a,-))\bigr) \qquad (u \colon A \times X \to B \times X,\ a \in A).
+    \end{equation}
+\end{proposition}
+\begin{proof}
+    (F) is \cref{lem:lpp-is-lfp}, and (N) is clear, since $((v \times \id_X) \then f)_{a'} = f_{v(a')}$.
+
+    (D) Let $f \colon A \times X \to Y$ and $g \colon Y \to X$ be morphisms of $\cL$, and fix $a \in A$.
+    Let $x^{\circ}$ be the least prefixed point of $x \mapsto g(f(a,x))$ and $y^{\circ}$ the least prefixed point of $y \mapsto f(a,g(y))$; both exist, because $f \then g$ and $(\id_A \times g) \then f$ are morphisms of $\cL$.
+    We have to show $x^{\circ} = g(y^{\circ})$.
+    The element $g(y^{\circ})$ is a fixed point of $x \mapsto g(f(a,x))$, because $g(f(a,g(y^{\circ}))) = g(y^{\circ})$; hence $x^{\circ} \leq g(y^{\circ})$.
+    The element $f(a,x^{\circ})$ is a fixed point of $y \mapsto f(a,g(y))$, because $f(a, g(f(a,x^{\circ}))) = f(a,x^{\circ})$; hence $y^{\circ} \leq f(a,x^{\circ})$, and so $g(y^{\circ}) \leq g(f(a,x^{\circ})) = x^{\circ}$.
+
+    (B) Let $f \colon A \times X \times Y \to X$ and $g \colon A \times X \times Y \to Y$ be morphisms of $\cL$, and fix $a \in A$.
+    Write $G(x) = \lfp(g(a,x,-))$ and $F(x) = f(a,x,G(x))$; these are the functions $g\dg(a,-)$ and $F(a,-)$ of \cref{def:conway}.
+    Let $x^{\circ} = \lfp(F)$ and $y^{\circ} = G(x^{\circ})$, and let $\tup{x^{\bullet},y^{\bullet}}$ be the least prefixed point of $\tup{x,y} \mapsto \tup{f(a,x,y), g(a,x,y)}$.
+    We have to show $\tup{x^{\bullet},y^{\bullet}} = \tup{x^{\circ},y^{\circ}}$.
+
+    First, $\tup{x^{\circ},y^{\circ}}$ is a fixed point of $\tup{f,g}(a,-,-)$: indeed $f(a,x^{\circ},y^{\circ}) = F(x^{\circ}) = x^{\circ}$ and $g(a,x^{\circ},y^{\circ}) = g(a,x^{\circ},G(x^{\circ})) = G(x^{\circ}) = y^{\circ}$.
+    Hence $\tup{x^{\bullet},y^{\bullet}} \leq \tup{x^{\circ},y^{\circ}}$.
+
+    Conversely, $g(a,x^{\bullet},y^{\bullet}) = y^{\bullet}$ shows that $y^{\bullet}$ is a prefixed point of $g(a,x^{\bullet},-)$, so $G(x^{\bullet}) \leq y^{\bullet}$.
+    Then $F(x^{\bullet}) = f(a,x^{\bullet},G(x^{\bullet})) \leq f(a,x^{\bullet},y^{\bullet}) = x^{\bullet}$, so $x^{\bullet}$ is a prefixed point of $F$, and $x^{\circ} \leq x^{\bullet}$.
+    Finally $y^{\circ} = G(x^{\circ}) \leq G(x^{\bullet}) \leq y^{\bullet}$, because $G$ is monotone (\cref{lem:param-lfp-monotone}).
+
+    The formula for the trace is \cref{eq:trace-from-conway}.
+\end{proof}
+
+Note where \emph{prefixed} points are needed: in the second half of the proof of (B).
+\Cref{thm:hasegawa-hyland} and \cref{prop:lfp-conway} together say: on $\CLat$, on $\wCppo$, and on finite posets with least element, ``feed back and take the least fixed point'' is a trace.
+
+\begin{example}[A contrast: relations with the sum]
+    \label{exa:rel-sum}
+    The category $\Rel$ has a second monoidal structure, the disjoint union $A + X$ of sets, and with this structure it \emph{is} a category with finite products (the disjoint union is a biproduct in $\Rel$).
+    It is traced \cite{jsv}; in the book this is the trace
+    \begin{equation*}
+        \Tr^{X}_{A,B}(R) = R_{A,B} \cup \bigl( R_{A,X} \then \rtc(R_{X,X}) \then R_{X,B} \bigr),
+        \qquad \rtc(S) = \textstyle\bigcup_{n \geq 0} S^{n},
+    \end{equation*}
+    where $R_{A,B} \subseteq A \times B$, $R_{A,X}$, $R_{X,X}$, $R_{X,B}$ are the four blocks of $R \colon A + X \profto B + X$, and $\rtc$ is the reflexive and transitive closure.
+    A morphism $R \colon A + X \profto X$ consists of two blocks $R_A \colon A \profto X$ and $R_X \colon X \profto X$, the diagonal $\Delta_X \colon X \profto X + X$ relates $x$ to both of its copies, and the Conway operator which corresponds to the trace by \cref{thm:hasegawa-hyland} is
+    \begin{equation*}
+        R\dg = R_A \cup (R_A \then \rtc(R_X) \then R_X) = R_A \then \rtc(R_X) \colon A \profto X .
+    \end{equation*}
+    The fixed-point equation (F) reads $R\dg = R_A \cup (R\dg \then R_X)$, and $R\dg$ is the \emph{least} relation $S$ with $S = R_A \cup (S \then R_X)$: if $S$ is such a relation, then $R_A \then R_X^{n} \subseteq S$ for all $n$ by induction.
+    So here, in a cartesian situation, the trace is a least-fixed-point operator, in accordance with the theorem; and $\bigcup_n R_A \then R_X^n$ is an instance of Kleene's iteration (\cref{sec:kleene}).
+    The monoidal structure relevant for co-design is the other one, to which we now turn.
+\end{example}
+
+\section{Relations and monotone relations}
+\label{sec:mrel}
+
+We now specialize \cref{set:copy} to \cref{exa:settings}(c): $\cV = \Pos$, $\cC = \mRel$ with the trace of \cref{prop:mrel-trace}, and $J(g) = \comp{g}$.
+The case of $\Rel$, \cref{exa:settings}(b), is the restriction to discrete posets.
+
+\subsection{The dagger: exact loop values}
+
+\begin{definition}
+    \label{def:exact-loop-values}
+    Let $d \colon A \otimes X \profto X$ be a monotone relation and $a \in A$.
+    The set of \emph{exact loop values} of $d$ at $a$ is
+    \begin{equation*}
+        \E_a(d) \defeq \{\, x \in X \mid \rel{\tup{a,x}}{d}{x} \,\} = \{\, x \in X \mid x \in \hatd(a,x) \,\}.
+    \end{equation*}
+\end{definition}
+
+In co-design terms: $x \in \E_a(d)$ means that, in addition to the functionality $a$, the functionality $x$ can be provided with the requirement $x$ itself, so that the output wire can be connected to the input wire.
+
+\begin{proposition}
+    \label{prop:dagger-mrel}
+    For a monotone relation $d \colon A \otimes X \profto X$, the dagger $d\dg = \Tr^{X}_{A,X}(d \then \delta_X) \colon A \profto X$ is given by
+    \begin{equation}
+        \label{eq:dagger-mrel}
+        \rel{a}{d\dg}{x} \iff \exists\, y \leq x \colon \rel{\tup{a,y}}{d}{y},
+        \qquad\text{that is,}\qquad
+        \widehat{d\dg}(a) = \up \E_a(d).
+    \end{equation}
+    In $\Rel$: $\rel{a}{d\dg}{x}$ if and only if $\rel{\tup{a,x}}{d}{x}$.
+    In particular, for the graph $\Gamma_g$ of a function $g \colon A \times X \to X$ between sets, $\Gamma_g\dg = \{ \tup{a,x} \mid g(a,x) = x \}$ relates $a$ to \emph{all} fixed points of $g(a,-)$.
+\end{proposition}
+\begin{proof}
+    By \cref{eq:mrel-copy}, $\tup{a,c}$ is related by $d \then \delta_X$ to $\tup{x,c'}$ if and only if there is $y$ with $\rel{\tup{a,c}}{d}{y}$, $y \leq x$, and $y \leq c'$.
+    By \cref{eq:mrel-trace}, $\rel{a}{d\dg}{x}$ if and only if there are $c$ and $y$ with $\rel{\tup{a,c}}{d}{y}$, $y \leq x$, and $y \leq c$.
+    If so, then $\rel{\tup{a,y}}{d}{y}$, because $\tup{a,y} \leq \tup{a,c}$ and $d$ is monotone.
+    Conversely, if $y \leq x$ and $\rel{\tup{a,y}}{d}{y}$, take $c = y$.
+    In a discrete poset, $y \leq x$ means $y = x$.
+\end{proof}
+
+The statement for $\Rel$ is \cite[Ex.~4.8 and Ex.~4.10]{ponto-shulman}.
+Note that $\E_a(d)$ is in general not an upper set: if $x$ is an exact loop value and $x' \geq x$, then $x' \in \hatd(a,x)$, but $\hatd(a,x')$ may be smaller than $\hatd(a,x)$.
+
+\subsection{Copyable relations}
+
+\begin{proposition}
+    \label{prop:copyable-mrel}
+    Let $d \colon P \profto Q$ be a monotone relation.
+    \begin{enumerate}[label=(\alph*)]
+        \item $d$ is copyable if and only if, for every $p \in P$, any two elements of $\hatd(p)$ have a lower bound in $\hatd(p)$.
+        \item $d$ is discardable if and only if $\hatd(p) \neq \emptyset$ for every $p \in P$.
+        \item If $Q$ is well-founded (for instance finite), then $d$ is copyable and discardable if and only if $d = \comp{g}$ for a monotone function $g \colon P \to Q$, and $d$ is copyable if and only if each $\hatd(p)$ is empty or of the form $\up q$.
+        \item A relation between sets is copyable if and only if it is single-valued (a partial function), and copyable and discardable if and only if it is the graph of a function.
+    \end{enumerate}
+\end{proposition}
+\begin{proof}
+    (a) By \cref{eq:mrel-copy}, $p$ is related by $d \then \delta_Q$ to $\tup{q_1,q_2}$ if and only if $q_1$ and $q_2$ have a lower bound in $\hatd(p)$.
+    And $p$ is related by $\delta_P \then (d \otimes d)$ to $\tup{q_1,q_2}$ if and only if there are $p_1, p_2 \geq p$ with $\rel{p_1}{d}{q_1}$ and $\rel{p_2}{d}{q_2}$, that is (by monotonicity of $d$), if and only if $q_1, q_2 \in \hatd(p)$.
+    The first condition implies the second because $\hatd(p)$ is an upper set.
+    So $d$ is copyable if and only if the second implies the first.
+
+    (b) $d \then e_Q$ relates $p$ to $\ast$ if and only if $\hatd(p) \neq \emptyset$.
+
+    (c) Let $Q$ be well-founded and let $S = \hatd(p)$ be non-empty and such that any two of its elements have a lower bound in $S$.
+    Let $m$ be a minimal element of $S$.
+    For $s \in S$, a lower bound of $m$ and $s$ in $S$ must be equal to $m$, so $m \leq s$.
+    Hence $S = \up m$.
+    If this holds for all $p$, define $g(p)$ by $\hatd(p) = \up g(p)$; then $g$ is monotone by \cref{lem:hat} and $d = \comp{g}$.
+    The converse is clear.
+
+    (d) is the case of discrete posets.
+\end{proof}
+
+So, at least for well-founded posets, the copyable and discardable design problems are the \emph{functional} ones: those for which each functionality has a least feasible requirement.
+(In general they correspond to monotone functions from $P$ into the poset of filters of $Q$.)
+
+\begin{example}[The fixed-point equation fails for non-copyable relations]
+    \label{exa:no-fixed-point-eq}
+    In $\Rel$, let $A = I$, $X = \{1,2\}$, and $d = \{\tup{1,1}, \tup{1,2}\} \colon X \profto X$.
+    Then $d\dg = \{1\}$ (as a relation $I \profto X$), but $\delta_I \then (\id_I \otimes d\dg) \then d = d\dg \then d = \{1,2\}$.
+    So \cref{eq:fixed-point-equation} fails.
+    One inclusion always holds in $\mRel$:
+\end{example}
+
+\begin{proposition}
+    \label{prop:lax-fixed-point}
+    For every monotone relation $d \colon A \otimes X \profto X$, $d\dg \subseteq \delta_A \then (\id_A \otimes d\dg) \then d$, with equality if $d$ is copyable.
+\end{proposition}
+\begin{proof}
+    The right-hand side relates $a$ to $x$ if and only if there is $y$ with $\rel{a}{d\dg}{y}$ and $\rel{\tup{a,y}}{d}{x}$ (the inequalities introduced by $\delta_A$ and the identities are absorbed by monotonicity).
+    If $\rel{a}{d\dg}{x}$, choose $y \leq x$ with $\rel{\tup{a,y}}{d}{y}$ by \cref{eq:dagger-mrel}; then $\rel{a}{d\dg}{y}$, and $\rel{\tup{a,y}}{d}{x}$ because $y \leq x$.
+    Equality for copyable $d$ is \cref{thm:dagger}(c).
+\end{proof}
+
+\subsection{The main theorem: companions and least fixed points}
+
+For the graph of a function between sets, the trace finds all fixed points.
+For the companion of a monotone function between posets, the closure conditions of monotone relations change the picture: the trace finds the upper closure of the \emph{prefixed} points, and this is the upper closure of a single point as soon as there is a least one.
+
+\begin{theorem}[The trace of a companion]
+    \label{thm:main}
+    Let $u \colon A \times X \to B \times X$ be a monotone function between posets, with components $u_1 \colon A \times X \to B$ and $u_2 \colon A \times X \to X$.
+    \begin{enumerate}[label=(\alph*)]
+        \item For all $a \in A$ and $b \in B$,
+              \begin{equation}
+                  \label{eq:trace-companion}
+                  \tup{a,b} \in \Tr^{X}_{A,B}(\comp{u}) \iff \exists\, x \in X \colon\ u_2(a,x) \leq x \ \text{ and } \ u_1(a,x) \leq b .
+              \end{equation}
+        \item If $u_2$ has parametrized least prefixed points, then
+              \begin{equation}
+                  \label{eq:main}
+                  \Tr^{X}_{A,B}(\comp{u}) = \comp{\bigl( \tup{\id_A, \lfp u_2} \then u_1 \bigr)},
+              \end{equation}
+              that is, $\tup{a,b} \in \Tr^{X}_{A,B}(\comp{u})$ if and only if $u_1(a, \lfp(u_2(a,-))) \leq b$.
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    (a) By definition of the companion and of the product order, $\tup{a,x}$ is related by $\comp{u}$ to $\tup{b,x}$ if and only if $u(a,x) \leq \tup{b,x}$, that is, $u_1(a,x) \leq b$ and $u_2(a,x) \leq x$.
+    Now use \cref{eq:mrel-trace}.
+
+    (b) Write $\lfp_a = \lfp(u_2(a,-))$; the function $a \mapsto \lfp_a$ is monotone by \cref{lem:param-lfp-monotone}, so the right-hand side of \cref{eq:main} is defined.
+    If $u_1(a,\lfp_a) \leq b$, then $x = \lfp_a$ satisfies the condition in \cref{eq:trace-companion}, because $u_2(a,\lfp_a) \leq \lfp_a$.
+    Conversely, if $u_2(a,x) \leq x$ and $u_1(a,x) \leq b$, then $x$ is a prefixed point of $u_2(a,-)$, so $\lfp_a \leq x$, and therefore $u_1(a,\lfp_a) \leq u_1(a,x) \leq b$.
+\end{proof}
+
+\begin{corollary}[The companion functor is traced]
+    \label{cor:companion-traced}
+    Let $\cL$ be a category of posets with least fixed points (\cref{def:lfp-category}), with the trace \cref{eq:lfp-trace}.
+    Then the functor $\cL \to \mRel$, $g \mapsto \comp{g}$, is a traced strict symmetric monoidal functor.
+    In particular this holds for $\CLat$, for $\wCppo$, and for finite posets with least element.
+\end{corollary}
+\begin{proof}
+    The functor is strict symmetric monoidal by \cref{lem:companion-functor} and the description of the monoidal structure of $\mRel$ in \cref{sec:orders}.
+    It is traced by \cref{eq:main} and \cref{eq:lfp-trace}.
+\end{proof}
+
+\begin{corollary}[The dagger of a functional loop]
+    \label{cor:dagger-companion}
+    Let $g \colon A \times X \to X$ be a monotone function.
+    \begin{enumerate}[label=(\alph*)]
+        \item $\widehat{(\comp{g})\dg}(a) = \up \Pre(g_a)$ for every $a \in A$.
+        \item If $g$ has parametrized least prefixed points, then $(\comp{g})\dg = \comp{(\lfp g)}$.
+        \item Conversely, if $(\comp{g})\dg = \comp{k}$ for a monotone function $k \colon A \to X$, then $g$ has parametrized least prefixed points and $k = \lfp g$.
+    \end{enumerate}
+\end{corollary}
+\begin{proof}
+    (a) By \cref{prop:dagger-mrel}, $\widehat{(\comp{g})\dg}(a) = \up \E_a(\comp{g})$, and $x \in \E_a(\comp{g})$ means $g(a,x) \leq x$.
+    (b) follows from (a): $\up \Pre(g_a) = \up \lfp(g_a)$.
+    (It also follows from \cref{thm:main}(b) for $u = \tup{g,g}$, since $\comp{g} \then \delta_X = \comp{\tup{g,g}}$.)
+    (c) If $\up \Pre(g_a) = \up k(a)$, then $k(a) \geq s$ for some $s \in \Pre(g_a)$, and $s \geq k(a)$; so $k(a) = s \in \Pre(g_a)$, and every element of $\Pre(g_a)$ is above $k(a)$.
+\end{proof}
+
+So the dagger of the companion of $g$ is again the companion of a function exactly when $g$ has least prefixed points, and then it is the companion of the least-fixed-point operator.
+The dual statement is proved in the same way.
+
+\begin{theorem}[The trace of a conjoint]
+    \label{thm:main-dual}
+    Let $w \colon B \times X \to A \times X$ be a monotone function between posets, so that $\conj{w} \colon A \otimes X \profto B \otimes X$.
+    Then $\tup{a,b} \in \Tr^{X}_{A,B}(\conj{w})$ if and only if there is $x \in X$ with $x \leq w_2(b,x)$ and $a \leq w_1(b,x)$.
+    If all the functions $w_2(b,-)$ have greatest postfixed points $\gfp_b$, then
+    \begin{equation*}
+        \Tr^{X}_{A,B}(\conj{w}) = \conj{\bigl( b \mapsto w_1(b, \gfp_b) \bigr)} .
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+    $\tup{a,x}$ is related by $\conj{w}$ to $\tup{b,x}$ if and only if $\tup{a,x} \leq w(b,x)$.
+    If $x \leq w_2(b,x)$ and $a \leq w_1(b,x)$, then $x \leq \gfp_b$ and $a \leq w_1(b,x) \leq w_1(b,\gfp_b)$.
+    Conversely, $x = \gfp_b$ is a postfixed point.
+    The function $b \mapsto \gfp_b$ is monotone by the dual of \cref{lem:param-lfp-monotone}.
+\end{proof}
+
+\begin{remark}[One trace, two fixed-point operators]
+    \label{rem:two-fixed-points}
+    On complete lattices there are two Conway operators, least and greatest fixed points, hence two traces on $\CLat$ (the second one is the first one for the opposite orders).
+    \Cref{thm:main,thm:main-dual} show that both are restrictions of the \emph{unique} trace of $\mRel$: along the covariant embedding by companions one obtains least fixed points, along the contravariant embedding by conjoints one obtains greatest fixed points.
+    In co-design, the first corresponds to the query ``fix the functionality, minimize the requirements'' and the second to ``fix the requirements, maximize the functionality'', cf.\ \cite{note}.
+\end{remark}
+
+\begin{remark}[Why $\Rel$ sees all fixed points and $\mRel$ the least one]
+    \label{rem:why}
+    Ponto and Shulman explain the trace of a non-cartesian category as an operation which computes the ``sum of all fixed points'' \cite[Sec.~1]{ponto-shulman}: one maps the cartesian category $\cV$ into a category $\cC$ in which morphisms can be added, and the dagger of $J(g)$ is the formal sum of the fixed points of $g$.
+    For $\Set \to \Rel$ the sum is the union, and the sum of all fixed points is the set of all fixed points (\cref{prop:dagger-mrel}).
+    For $\Pos \to \mRel$ the sum of elements $x_i$ is the upper set $\bigcup_i \up x_i$; a sum is dominated by its smallest summands, and every element above a summand may be added without changing the sum.
+    By \cref{cor:dagger-companion}(a), the dagger of $\comp{g}$ is the sum of all \emph{prefixed} points of $g$, which, when a least prefixed point exists, is equal to the single summand $\lfp g$.
+    This is the mechanism by which the ``existential'' trace of relations becomes the least-fixed-point operator of domain theory.
+    For discrete posets, prefixed points are fixed points, and a least one exists only if there is exactly one: so, by \cref{cor:dagger-companion}, the dagger of the graph of $g \colon A \times X \to X$ in $\Rel$ is the graph of a function precisely when every $g(a,-)$ has a unique fixed point.
+\end{remark}
+
+\section{Hasegawa's fixed-point operator: greatest invariant sets}
+\label{sec:hasegawa}
+
+The dagger of \cref{sec:dagger} satisfies the fixed-point equation only for copyable morphisms.
+Hasegawa shows that, in the presence of an adjunction, there is another operator which satisfies it for \emph{all} morphisms \cite[Thm.~7.2.1]{hasegawa-thesis}, \cite[Thm.~5.1]{hasegawa-closed}.
+For $\Rel$ this is his Example 7.2.8.
+In this section we compute this operator for $\mRel$, prove its properties directly, and compare it with the dagger.
+The two operators are different, and it is the dagger, not Hasegawa's operator, which describes loops in co-design; but Hasegawa's operator reappears in \cref{sec:kleene} as the limit of the Kleene iteration.
+
+\subsection{The construction}
+
+\begin{setting}
+    \label{set:adjunction}
+    In addition to \cref{set:copy}, suppose that $J \colon \cV \to \cC$ has a right adjoint $U \colon \cC \to \cV$, with counit $\varepsilon_X \colon UX \to X$ (a morphism of $\cC$; recall that $J$ is the identity on objects).
+    So for every morphism $f \colon P \to X$ of $\cC$ there is a unique morphism $f^{\flat} \colon P \to UX$ of $\cV$ with $J(f^{\flat}) \then \varepsilon_X = f$, and $U(f) = (\varepsilon_X \then f)^{\flat}$ for $f \colon X \to Y$.
+\end{setting}
+
+\begin{definition}[Hasegawa]
+    \label{def:ddagger}
+    In \cref{set:adjunction}, for $f \colon A \otimes X \to X$ in $\cC$ let $\theta_{A,X} = (\id_A \otimes \varepsilon_X)^{\flat} \colon A \times UX \to U(A \otimes X)$ and
+    \begin{equation*}
+        f\ddg \defeq \Tr^{UX}_{A,UX}\bigl( J(\theta_{A,X} \then Uf \then \Delta_{UX}) \bigr) \then \varepsilon_X \colon A \to X .
+    \end{equation*}
+\end{definition}
+
+So $f\ddg$ is obtained by transporting $f$ to the morphism $\theta_{A,X} \then Uf \colon A \times UX \to UX$ of the cartesian category $\cV$, taking its dagger in $\cC$ (which makes sense because morphisms of $\cV$ are copyable), and coming back along the counit.
+
+\begin{theorem}[Hasegawa]
+    \label{thm:hasegawa-general}
+    In \cref{set:adjunction}, the operator $f \mapsto f\ddg$ satisfies:
+    \begin{enumerate}[label=(\alph*)]
+        \item for $f \colon A \otimes X \to Y$ and $g \colon Y \to X$ in $\cC$: $(f \then g)\ddg = ((\id_A \otimes g) \then f)\ddg \then g$;
+        \item for $f \colon A \otimes X \to X$ in $\cC$: $f\ddg = \delta_A \then (\id_A \otimes f\ddg) \then f$;
+        \item for $f \colon A \otimes X \to X$ in $\cC$ and $v \colon A' \to A$ in $\cV$: $((J(v) \otimes \id_X) \then f)\ddg = J(v) \then f\ddg$.
+    \end{enumerate}
+\end{theorem}
+
+We prove (a) and (b) in the case $A = I$, where the idea is visible; this is the calculation of \cite[App.~A.3]{hasegawa-thesis}.
+For general $A$, Hasegawa reduces the statement to this case by passing to a category of ``morphisms with parameter $A$''.
+We do not reproduce the reduction, because for $\mRel$ we prove all three statements, with parameters, in \cref{thm:ddagger-mrel}.
+
+\begin{proof}[Proof for $A = I$]
+    For $A = I$ we have $\theta_{I,X} = \id_{UX}$, so $h\ddg = \Tr^{UX}_{I,UX}(J(Uh \then \Delta_{UX})) \then \varepsilon_X$ for $h \colon X \to X$.
+    Let $f \colon X \to Y$ and $g \colon Y \to X$.
+    Naturality of $\Delta$ in $\cV$ gives $Ug \then \Delta_{UX} = \Delta_{UY} \then (Ug \times Ug)$, and naturality of the counit gives $J(Ug) \then \varepsilon_X = \varepsilon_Y \then g$.
+    Hence
+    \begin{align*}
+        (f \then g)\ddg
+        & = \Tr^{UX}\bigl(J(Uf \then \Delta_{UY}) \then (\id_{UY} \otimes J(Ug)) \then (J(Ug) \otimes \id_{UX})\bigr) \then \varepsilon_X \\
+        & = \Tr^{UX}\bigl(J(Uf \then \Delta_{UY}) \then (\id_{UY} \otimes J(Ug))\bigr) \then J(Ug) \then \varepsilon_X
+        && \text{naturality in $B$} \\
+        & = \Tr^{UY}\bigl(J(Ug) \then J(Uf \then \Delta_{UY})\bigr) \then \varepsilon_Y \then g
+        && \text{dinaturality} \\
+        & = (g \then f)\ddg \then g .
+    \end{align*}
+    This is (a).
+    For (b), apply (a) to $f = \id_X$ and $g = h$: $h\ddg = h\ddg \then h$.
+\end{proof}
+
+\subsection{The adjunction between posets and monotone relations}
+
+\begin{lemma}
+    \label{lem:adjunction}
+    The companion functor $\Pos \to \mRel$ has a right adjoint $\U$, as follows.
+    \begin{enumerate}[label=(\alph*)]
+        \item $\U X$ is the poset of upper sets of $X$ with reverse inclusion, and the counit $\varepsilon_X \colon \U X \profto X$ is the membership relation: $\rel{S}{\varepsilon_X}{x}$ if and only if $x \in S$.
+        \item For a monotone relation $d \colon P \profto X$, the unique monotone function $d^{\flat} \colon P \to \U X$ with $\comp{(d^{\flat})} \then \varepsilon_X = d$ is $d^{\flat} = \hatd$.
+        \item For a monotone relation $d \colon X \profto Y$, $\U d \colon \U X \to \U Y$ is the direct image $S \mapsto d[S]$.
+        \item $\theta_{A,X}(a,S) = \up a \times S$, and for $d \colon A \otimes X \profto X$,
+              \begin{equation*}
+                  (\theta_{A,X} \then \U d)(a,S) = d_a[S], \qquad \text{where } d_a \defeq \{ \tup{x,x'} \mid \rel{\tup{a,x}}{d}{x'} \} \colon X \profto X .
+              \end{equation*}
+    \end{enumerate}
+\end{lemma}
+\begin{proof}
+    $\varepsilon_X$ is a monotone relation: if $S' \supseteq S \ni x$ and $x \leq x'$, then $x' \in S'$.
+    For a monotone function $k \colon P \to \U X$, $p$ is related by $\comp{k} \then \varepsilon_X$ to $x$ if and only if there is an upper set $S$ with $k(p) \supseteq S \ni x$, that is, if and only if $x \in k(p)$.
+    So $\comp{k} \then \varepsilon_X = d$ if and only if $k(p) = \hatd(p)$ for all $p$; and $\hatd$ is monotone by \cref{lem:hat}.
+    This proves (a) and (b), and the existence of the right adjoint.
+    (c) $\U d = (\varepsilon_X \then d)^{\flat}$, and $S$ is related by $\varepsilon_X \then d$ to $y$ if and only if $y \in d[S]$.
+    (d) $\tup{a,S}$ is related by $\id_A \otimes \varepsilon_X$ to $\tup{a',x}$ if and only if $a \leq a'$ and $x \in S$.
+    Hence $d[\up a \times S] = \bigcup_{a' \geq a} d_{a'}[S] = d_a[S]$, since $d_{a'} \subseteq d_a$ for $a \leq a'$.
+\end{proof}
+
+By \cref{lem:hat}, this adjunction identifies $\mRel$ with the Kleisli category of the upper set monad $\U$ on $\Pos$; this is the subject of \cite{note}.
+For discrete posets it is the adjunction between $\Set$ and $\Rel$ whose right adjoint is the powerset.
+
+\subsection{The operator for monotone relations}
+
+\begin{definition}
+    \label{def:nu}
+    Let $e \colon X \profto X$ be a monotone relation.
+    A subset $S \subseteq X$ is \emph{$e$-invariant} if $e[S] = S$.
+    We write $\gfp(e)$ for the union of all subsets $S \subseteq X$ with $S \subseteq e[S]$.
+\end{definition}
+
+\begin{lemma}
+    \label{lem:nu}
+    $\gfp(e)$ is an upper set, it is $e$-invariant, and it contains every $e$-invariant set; it is the greatest fixed point of the monotone function $S \mapsto e[S]$ on the complete lattice of all subsets of $X$, and also on the complete lattice of upper sets of $X$.
+    In the order of $\U X$ (reverse inclusion), it is the least prefixed point, and hence the least fixed point, of $S \mapsto e[S]$.
+\end{lemma}
+\begin{proof}
+    The function $S \mapsto e[S]$ is monotone for inclusion and takes values in upper sets.
+    By \cref{thm:tarski}, applied to the lattice of all subsets ordered by inclusion, its greatest postfixed point is $\gfp(e) = \bigcup \{ S \mid S \subseteq e[S] \}$, and by \cref{lem:lpp-is-lfp} it is the greatest fixed point.
+    Being of the form $e[S]$, it is an upper set, so it is also the greatest postfixed point among the upper sets.
+    A postfixed point for inclusion is a prefixed point for reverse inclusion.
+\end{proof}
+
+\begin{definition}
+    \label{def:ddagger-mrel}
+    For a monotone relation $d \colon A \otimes X \profto X$, let $d\ddg \colon A \profto X$ be the relation with
+    \begin{equation*}
+        \widehat{d\ddg}(a) = \gfp(d_a),
+    \end{equation*}
+    the greatest $d_a$-invariant upper set, where $d_a = \{ \tup{x,x'} \mid \rel{\tup{a,x}}{d}{x'} \}$.
+\end{definition}
+
+In co-design terms, $S = d_a[S]$ says: every requirement in $S$ is feasible for the functionality $a$ together with some loop functionality in $S$, and conversely.
+In $\Rel$, with $R = d$, this is Hasegawa's formula
+\begin{equation*}
+    R\ddg = \{\, \tup{a,x} \mid \exists\, S \subseteq X \colon\ S = \{ y \mid \exists z \in S \colon \rel{\tup{a,z}}{R}{y} \} \text{ and } x \in S \,\}
+\end{equation*}
+of \cite[Ex.~7.2.8]{hasegawa-thesis}.
+The union of all such $S$ is again such an $S$ (\cref{lem:nu}); so one may also say that $R\ddg$ relates $a$ to the elements of the \emph{greatest} $S$ with $S = R_a[S]$, and the function $A \to \pow X$ which corresponds to $R\ddg$ under the adjunction sends $a$ to this greatest fixed point.
+
+\begin{theorem}
+    \label{thm:ddagger-mrel}
+    Let $d \colon A \otimes X \profto X$ be a monotone relation.
+    \begin{enumerate}[label=(\alph*)]
+        \item $d\ddg$ is a monotone relation $A \profto X$, and it is the operator of \cref{def:ddagger} for the adjunction of \cref{lem:adjunction}.
+        \item \emph{Fixed-point equation, for all $d$:} $d\ddg = \delta_A \then (\id_A \otimes d\ddg) \then d$.
+        \item \emph{Dinaturality, for all relations:} for monotone relations $d' \colon A \otimes X \profto Y$ and $e \colon Y \profto X$, $(d' \then e)\ddg = ((\id_A \otimes e) \then d')\ddg \then e$.
+        \item \emph{Naturality in $A$, for functions:} for a monotone function $v \colon A' \to A$, $((\comp{v} \otimes \id_X) \then d)\ddg = \comp{v} \then d\ddg$.
+              This fails for monotone relations $v$ in general.
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    (a) Let $a \leq a'$.
+    Then $d_{a'} \subseteq d_a$, so $\gfp(d_{a'}) = d_{a'}[\gfp(d_{a'})] \subseteq d_a[\gfp(d_{a'})]$, and hence $\gfp(d_{a'}) \subseteq \gfp(d_a)$ by definition of $\gfp(d_a)$.
+    So $a \mapsto \gfp(d_a)$ is a monotone function $A \to \U X$, and $d\ddg$ is a monotone relation by \cref{lem:hat}.
+
+    Next we evaluate \cref{def:ddagger}.
+    By \cref{lem:adjunction}(d), $m = \theta_{A,X} \then \U d$ is the monotone function $A \times \U X \to \U X$, $\tup{a,S} \mapsto d_a[S]$.
+    The poset $\U X$ is a complete lattice, so $m$ has parametrized least prefixed points, and by \cref{lem:nu} the least prefixed point of $m(a,-)$ in $\U X$ is $\gfp(d_a)$.
+    By \cref{cor:dagger-companion}(b), the dagger of $\comp{m}$ in $\mRel$ is the companion of $a \mapsto \gfp(d_a)$.
+    Composing with $\varepsilon_X$ gives the relation which relates $a$ to $x$ if and only if there is an upper set $S$ with $\gfp(d_a) \supseteq S \ni x$, that is, $x \in \gfp(d_a)$.
+
+    (b) The right-hand side relates $a$ to $x$ if and only if there is $y \in \gfp(d_a)$ with $\rel{\tup{a,y}}{d}{x}$ (the inequalities introduced by $\delta_A$ are absorbed, using (a) and the monotonicity of $d$), that is, if and only if $x \in d_a[\gfp(d_a)] = \gfp(d_a)$.
+
+    (c) Fix $a$.
+    One checks from the definitions that $(d' \then e)_a = d'_a \then e \colon X \profto X$ and $((\id_A \otimes e) \then d')_a = e \then d'_a \colon Y \profto Y$, where $d'_a \colon X \profto Y$.
+    Let $Q = \gfp(d'_a \then e) \subseteq X$ and $P = \gfp(e \then d'_a) \subseteq Y$.
+    The right-hand side of (c) relates $a$ to the elements of $e[P]$, so we have to show $Q = e[P]$.
+    From $P = d'_a[e[P]]$ we get $e[P] = e[d'_a[e[P]]] = (d'_a \then e)[e[P]]$, so $e[P]$ is invariant under $d'_a \then e$ and $e[P] \subseteq Q$.
+    From $Q = e[d'_a[Q]]$ we get $d'_a[Q] = d'_a[e[d'_a[Q]]] = (e \then d'_a)[d'_a[Q]]$, so $d'_a[Q] \subseteq P$ and $Q = e[d'_a[Q]] \subseteq e[P]$.
+
+    (d) $((\comp{v} \otimes \id_X) \then d)_{a'} = d_{v(a')}$, and $\comp{v} \then d\ddg$ relates $a'$ to the elements of $\gfp(d_{v(a')})$, by (a).
+    For the counterexample, take $\Rel$, $A = X = \{1,2\}$, $d = \{ \tup{\tup{1,1},2}, \tup{\tup{2,2},1} \}$, and let $v \colon I \profto A$ relate $\ast$ to both elements.
+    Then $d_1 = \{\tup{1,2}\}$ and $d_2 = \{\tup{2,1}\}$ have no non-empty invariant set, so $v \then d\ddg = \emptyset$.
+    But $((v \otimes \id_X) \then d)_{\ast} = d_1 \cup d_2$ is the swap, for which $\{1,2\}$ is invariant; so $((v \otimes \id_X) \then d)\ddg$ relates $\ast$ to $1$ and $2$.
+\end{proof}
+
+\begin{example}
+    \label{exa:hasegawa-bool}
+    For the graph of a function $g \colon X \to X$ on a finite set, $\Gamma_g\dg$ is the set of fixed points of $g$ and $\Gamma_g\ddg$ is the set of \emph{periodic} points of $g$ (the greatest set $S$ with $g(S) = S$).
+    For the swap of $\{1,2\}$: $\Gamma_g\dg = \emptyset$ and $\Gamma_g\ddg = \{1,2\}$.
+    Hasegawa's example of the failure of the diagonal property for $(-)\ddg$ \cite[Ex.~7.2.8]{hasegawa-thesis} is correct: for $R \colon \{t,f\} \otimes \{t,f\} \profto \{t,f\}$ with $\rel{\tup{t,f}}{R}{f}$ and $\rel{\tup{f,t}}{R}{t}$, one finds that $R\ddg$ is the swap, $(R\ddg)\ddg = \{t,f\}$, and $(\delta \then R)\ddg = \emptyset$.
+\end{example}
+
+\subsection{Comparison of the two operators}
+
+\begin{proposition}
+    \label{prop:dagger-vs-ddagger}
+    Let $d \colon A \otimes X \profto X$ be a monotone relation.
+    \begin{enumerate}[label=(\alph*)]
+        \item $d\dg \subseteq d\ddg$.
+        \item If $d = \comp{g}$ for a monotone function $g \colon A \times X \to X$, and either $X$ is a complete lattice, or $X$ is a pointed $\omega$-complete poset and each $g_a$ is $\omega$-continuous, then $d\dg = d\ddg = \comp{(\lfp g)}$.
+        \item In general the inclusion in (a) is strict, also for companions.
+    \end{enumerate}
+\end{proposition}
+\begin{proof}
+    (a) Let $x \in \E_a(d)$, that is, $x \in d_a[\{x\}]$.
+    Then $\up x \subseteq d_a[\up x]$, because the right-hand side is an upper set which contains $x$.
+    Hence $\up x \subseteq \gfp(d_a)$.
+    So $\up \E_a(d) \subseteq \gfp(d_a)$; now use \cref{prop:dagger-mrel}.
+
+    (b) By \cref{cor:dagger-companion}(b) and (a) it remains to show $\gfp(d_a) \subseteq \up \lfp(g_a)$.
+    Let $S$ be an upper set with $S = d_a[S] = \up g_a(S)$.
+    If $X$ is a complete lattice, let $m = \bigwedge S$.
+    Every $s \in S$ satisfies $s \geq g_a(s')$ for some $s' \in S$, and $g_a(s') \geq g_a(m)$; so $g_a(m)$ is a lower bound of $S$, that is, $g_a(m) \leq m$.
+    Hence $\lfp(g_a) \leq m$ and $S \subseteq \up m \subseteq \up \lfp(g_a)$.
+    If $X$ is a pointed $\omega$-complete poset, we show $S \subseteq \up g_a^n(\bot)$ by induction on $n$: this is clear for $n = 0$, and if $S \subseteq \up g_a^n(\bot)$ then $S = \up g_a(S) \subseteq \up g_a^{n+1}(\bot)$.
+    So every $s \in S$ is an upper bound of the sequence $g_a^n(\bot)$, hence $s \geq \sup_n g_a^n(\bot) = \lfp(g_a)$ by \cref{thm:kleene}.
+
+    (c) The swap of \cref{exa:hasegawa-bool} is a companion (of a function between discrete posets).
+    An example with a non-trivial order: $X = \Z$ and $g(x) = x + 1$.
+    Then $g$ has no prefixed point, so $(\comp{g})\dg = \emptyset$, but $\Z = \up g(\Z)$, so $(\comp{g})\ddg$ is the full relation.
+\end{proof}
+
+\begin{table}[ht]
+    \centering
+    \small
+    \begin{tabular}{@{}p{0.27\linewidth}p{0.33\linewidth}p{0.33\linewidth}@{}}
+        \toprule
+        & dagger $d\dg = \Tr^{X}(d \then \delta_X)$ & Hasegawa's operator $d\ddg$ \\
+        \midrule
+        requires & a copy structure (\cref{set:copy}) & in addition a right adjoint $U$ \\
+        in $\mRel$, feasible set at $a$ & $\up \{ x \mid x \in \hatd(a,x) \}$ & the greatest $S$ with $S = d_a[S]$ \\
+        graph of $g$ on a finite set & fixed points of $g$ & periodic points of $g$ \\
+        fixed-point equation & for copyable $d$ only; ``$\subseteq$'' always & for all $d$ \\
+        dinaturality & for copyable $g$ only & for all relations \\
+        naturality in $A$ & for all relations & for functions only \\
+        the trace in terms of it & \cref{prop:trace-from-dagger} & no formula known to us \\
+        role in co-design & the loop of a design problem & Kleene limit, for $d_a \cap {\leq}$ (\cref{prop:kleene-hasegawa}) \\
+        \bottomrule
+    \end{tabular}
+    \caption{The two operators on $\mRel$ which behave like fixed-point operators. For companions of functions with least fixed points ``by iteration or by meets'' they agree (\cref{prop:dagger-vs-ddagger}).}
+    \label{tab:comparison}
+\end{table}
+
+\section{Uniformity}
+\label{sec:uniformity}
+
+Least fixed points are singled out among all fixed-point operators on domains by Plotkin's \emph{uniformity principle}, and Hasegawa \cite{hasegawa-uniformity} formulates this principle for arbitrary traced categories.
+We record what it says for least fixed points and for monotone relations.
+
+\begin{definition}[{\cite[Def.~2.1]{hasegawa-uniformity}}]
+    \label{def:strict}
+    Let $\cC$ be a traced symmetric strict monoidal category.
+    A morphism $h \colon X \to Y$ is \emph{strict} (with respect to the trace) if, for all $u \colon A \otimes X \to B \otimes X$ and $v \colon A \otimes Y \to B \otimes Y$,
+    \begin{equation}
+        \label{eq:uniformity-square}
+        u \then (\id_B \otimes h) = (\id_A \otimes h) \then v \qquad\text{implies}\qquad \Tr^{X}_{A,B}(u) = \Tr^{Y}_{A,B}(v).
+    \end{equation}
+\end{definition}
+
+By dinaturality, every isomorphism is strict \cite[Lemma~3.1]{hasegawa-uniformity}.
+In a traced category with finite products, $h$ is strict if and only if it is strict for the corresponding Conway operator, in the sense that $f \then h = (\id_A \times h) \then g$ implies $f\dg \then h = g\dg$, for all $f \colon A \times X \to X$ and $g \colon A \times Y \to Y$ \cite[Prop.~7.1.4]{hasegawa-thesis}.
+
+\subsection{Least fixed points are the uniform fixed points}
+
+\begin{theorem}[Plotkin]
+    \label{thm:plotkin}
+    Let $(-)^{\flat}$ be an operator which assigns to every $\omega$-continuous function $f \colon X \to X$ on a pointed $\omega$-complete poset a fixed point $f^{\flat} \in X$ of $f$.
+    Suppose that it is \emph{uniform}: whenever $h \colon X \to Y$ is $\omega$-continuous with $h(\bot) = \bot$ and $f \then h = h \then g$, then $h(f^{\flat}) = g^{\flat}$.
+    Then $f^{\flat} = \lfp f$ for all $f$.
+    Conversely, $\lfp$ is uniform.
+\end{theorem}
+\begin{proof}
+    Let $\overline{\N} = \N \cup \{\infty\}$ with its usual order; it is a pointed $\omega$-complete poset.
+    The function $s \colon \overline{\N} \to \overline{\N}$, $s(n) = n+1$, $s(\infty) = \infty$, is $\omega$-continuous, and $\infty$ is its only fixed point; hence $s^{\flat} = \infty$.
+    Given $f \colon X \to X$, define $h \colon \overline{\N} \to X$ by $h(n) = f^n(\bot)$ and $h(\infty) = \sup_n f^n(\bot) = \lfp f$ (\cref{thm:kleene}).
+    Then $h$ is monotone, it preserves suprema of increasing sequences, $h(0) = \bot$, and $s \then h = h \then f$: indeed $h(s(n)) = f^{n+1}(\bot) = f(h(n))$ and $h(s(\infty)) = \lfp f = f(\lfp f) = f(h(\infty))$.
+    By uniformity, $f^{\flat} = h(s^{\flat}) = h(\infty) = \lfp f$.
+
+    Conversely, let $f \then h = h \then g$ with $h$ as in the statement.
+    Then $h(f^n(\bot)) = g^n(h(\bot)) = g^n(\bot)$ by induction, and $h(\lfp f) = h(\sup_n f^n(\bot)) = \sup_n g^n(\bot) = \lfp g$.
+\end{proof}
+
+So on $\wCppo$ the trace \cref{eq:lfp-trace} is the only trace for which all bottom-preserving morphisms are strict (use \cref{thm:hasegawa-hyland} and the equivalence of the two notions of strictness cited above).
+
+\subsection{Uniformity for monotone relations}
+
+In $\mRel$ the situation is different, and it has a clean description.
+One half of the uniformity principle holds for all companions, the other half for all conjoints.
+
+\begin{proposition}
+    \label{prop:lax-uniformity}
+    Let $u \colon A \otimes X \profto B \otimes X$ and $v \colon A \otimes Y \profto B \otimes Y$ be monotone relations.
+    \begin{enumerate}[label=(\alph*)]
+        \item Let $h \colon X \to Y$ be a monotone function.
+              If $u \then (\id_B \otimes \comp{h}) \subseteq (\id_A \otimes \comp{h}) \then v$, then $\Tr^{X}_{A,B}(u) \subseteq \Tr^{Y}_{A,B}(v)$.
+        \item Let $k \colon Y \to X$ be a monotone function.
+              If $(\id_A \otimes \conj{k}) \then v \subseteq u \then (\id_B \otimes \conj{k})$, then $\Tr^{Y}_{A,B}(v) \subseteq \Tr^{X}_{A,B}(u)$.
+        \item If a monotone function $h \colon X \to Y$ has a right adjoint, then $\comp{h}$ is strict.
+    \end{enumerate}
+\end{proposition}
+\begin{proof}
+    (a) Let $\rel{\tup{a,x}}{u}{\tup{b,x}}$.
+    Since $h(x) \leq h(x)$, the pair $\tup{a,x}$ is related by $u \then (\id_B \otimes \comp{h})$ to $\tup{b,h(x)}$, hence also by $(\id_A \otimes \comp{h}) \then v$: there are $a_1 \geq a$ and $y_1 \geq h(x)$ with $\rel{\tup{a_1,y_1}}{v}{\tup{b,h(x)}}$.
+    By monotonicity of $v$, $\rel{\tup{a,h(x)}}{v}{\tup{b,h(x)}}$.
+    So $h(x)$ is a loop value for $\tup{a,b}$ and $v$.
+
+    (b) Let $\rel{\tup{a,y}}{v}{\tup{b,y}}$.
+    Since $k(y) \leq k(y)$, the pair $\tup{a,k(y)}$ is related by $(\id_A \otimes \conj{k}) \then v$ to $\tup{b,y}$, hence also by $u \then (\id_B \otimes \conj{k})$: there are $b_1 \leq b$ and $x'$ with $\rel{\tup{a,k(y)}}{u}{\tup{b_1,x'}}$ and $x' \leq k(y)$.
+    Then $\rel{\tup{a,k(y)}}{u}{\tup{b,x'}}$ with $x' \leq k(y)$, and $\tup{a,b} \in \Tr^{X}_{A,B}(u)$ by \cref{prop:mrel-trace}(a).
+
+    (c) If $k$ is right adjoint to $h$, then $\comp{h} = \conj{k}$ by \cref{lem:companion-functor}(c).
+    If the square \cref{eq:uniformity-square} commutes for $\comp{h}$, both (a) and (b) apply.
+\end{proof}
+
+\begin{example}
+    \label{exa:not-strict}
+    \begin{enumerate}[label=(\alph*)]
+        \item If $Y$ has a least element $\bot$, the function $\bot \colon I \to Y$ is left adjoint to $Y \to I$, so its companion is strict.
+              For $X = I$ this says: if $v \colon A \otimes Y \profto B \otimes Y$ satisfies $\rel{\tup{a,\bot}}{v}{\tup{b,y}} \Leftrightarrow \rel{a}{u}{b}$ for all $y$, then $\Tr^{Y}(v) = u$.
+        \item The companion of a monotone function without right adjoint need not be strict.
+              Let $Y = \{\bot < \top\}$ and $h \colon I \to Y$ the constant function $\top$.
+              Let $u \colon I \profto I$ be the empty relation and $v = \{\tup{\bot,\bot},\tup{\bot,\top}\} \colon Y \profto Y$.
+              Then $u \then \comp{h} = \emptyset = \comp{h} \then v$, but $\Tr^{I}(u)$ is false and $\Tr^{Y}(v)$ is true.
+        \item In $\Rel$, the graph of a function $h \colon X \to Y$ is strict if and only if $h$ is a bijection.
+              A bijection is an isomorphism, hence strict.
+              If $y_0$ is not in the image of $h$, let $u = \emptyset$ and $v = \{\tup{y_0,y_0}\}$: the square commutes (both composites are empty) and the traces differ.
+              If $h(x_1) = h(x_2) = y$ with $x_1 \neq x_2$, let $F = h^{-1}(y)$, $u = \{ \tup{x,x_1} \mid x \in F, x \neq x_1 \} \cup \{\tup{x_1,x_2}\}$, and $v = \{\tup{y,y}\}$: both composites are $F \times \{y\}$, but $u$ has no loop value and $v$ has one.
+              (Hasegawa remarks that, more generally, only isomorphisms are strict in $\Rel$ \cite[p.~86]{hasegawa-thesis}; we have checked this only for functions.)
+        \item A bottom-preserving function whose companion is not strict.
+              Let $X = \{\bot, l, r\}$ with $\bot < l$, $\bot < r$ and $l$, $r$ incomparable, let $Y = \{\bot < \top\}$, and let $h \colon X \to Y$ be the constant function $\bot$.
+              Then $h$ preserves the least element (and all existing suprema of increasing sequences), but it has no right adjoint, since $\{ x \mid h(x) \leq \bot \} = X$ has no greatest element.
+              Let $u = \{\tup{\bot,l},\tup{\bot,r},\tup{l,r},\tup{r,l}\} \colon X \profto X$ and $v = \{\tup{\bot,\bot},\tup{\bot,\top}\} \colon Y \profto Y$.
+              Both $u \then \comp{h}$ and $\comp{h} \then v$ are the full relation $X \times Y$, but $u$ has no loop value and $v$ has one.
+    \end{enumerate}
+\end{example}
+
+So for monotone relations, strictness is governed by adjoints and not by the preservation of least elements: the trace of $\mRel$ records the existence of loop values, and a loop value can be transported forward along any monotone function, and backward along a right adjoint.
+The companion functor $\wCppo \to \mRel$ is traced (\cref{cor:companion-traced}), but it does not send strict morphisms to strict morphisms (\cref{exa:not-strict}(d)): in $\mRel$ the square \cref{eq:uniformity-square} is tested against all monotone relations $u$ and $v$, not only against companions.
+
+\section{Co-design: loops of design problems}
+\label{sec:codesign}
+
+\subsection{Design problems and their interconnection}
+
+A \emph{design problem} is a monotone relation $d \colon F \profto R$ from a poset $F$ of functionalities to a poset $R$ of requirements: $\rel{f}{d}{r}$ means that $f$ can be provided with $r$, and the two closure conditions say that one may always provide less and require more.
+The upper set $\hatd(f) = \{ r \mid \rel{f}{d}{r} \}$ is the answer to the query ``fix the functionality $f$, find the feasible requirements'', and its minimal elements, if they generate it, are the answer to ``fix the functionality, minimize the requirements''.
+Design problems are connected in series by composition, in parallel by $\otimes$, and with feedback by the trace of \cref{prop:mrel-trace}: for $d \colon A \otimes C \profto B \otimes C$,
+\begin{equation*}
+    \rel{a}{\Tr^{C}_{A,B}(d)}{b} \iff \exists\, c' \leq c \colon \rel{\tup{a,c}}{d}{\tup{b,c'}} \iff \exists\, c \colon \rel{\tup{a,c}}{d}{\tup{b,c}} .
+\end{equation*}
+The first form is the engineering reading: the component provides $c$ on the loop wire and requires $c'$ on the loop wire, and the loop can be closed if what is required is at most what is provided.
+Since $\mRel$ is a traced symmetric monoidal category, every diagram of design problems with feedback denotes a design problem, and the value does not depend on how the diagram is decomposed into series, parallel, and feedback (this is the content of the conditions of \cref{def:trace}).
+
+\subsection{Censi's formalism}
+
+In \cite{censi}, design problems are presented with implementations.
+
+\begin{definition}[{\cite[Def.~10, 11]{censi}}]
+    \label{def:dpi}
+    A \emph{design problem with implementation} (DPI) is a tuple $\tup{F, R, I, \mathrm{exec}, \mathrm{eval}}$ of two posets $F$ and $R$, a set $I$ of implementations, and two functions $\mathrm{exec} \colon I \to F$ and $\mathrm{eval} \colon I \to R$.
+    Its \emph{feasibility relation} is
+    \begin{equation*}
+        d = \{\, \tup{f,r} \mid \exists\, i \in I \colon f \leq \mathrm{exec}(i) \text{ and } \mathrm{eval}(i) \leq r \,\} \colon F \profto R,
+    \end{equation*}
+    and the map ``from functionality to minimal resources'' of \cite{censi} is $h(f) = \Min\{ \mathrm{eval}(i) \mid f \leq \mathrm{exec}(i) \} \in \An R$.
+\end{definition}
+
+Every monotone relation $d$ is the feasibility relation of a DPI (take $I = d$ with the two projections).
+We have $\hatd(f) = \up\{ \mathrm{eval}(i) \mid f \leq \mathrm{exec}(i) \}$ and hence $h(f) = \Min \hatd(f)$, since $\Min \up S = \Min S$ for every subset $S$.
+If $R$ is well-founded, then $\hatd(f) = \up h(f)$ by \cref{lem:antichains}, and $h$ and $d$ carry the same information.
+In general $h$ loses information (if $\hatd(f) = (0,1] \subseteq [0,1]$ then $h(f) = \emptyset$), and then $h$ need not even be monotone; see \cref{sec:notes}.
+For this reason we work with the relation $d$ and the upper sets $\hatd(f)$, and pass to antichains only where it is justified.
+
+The three composition operations of \cite[Def.~14--16]{censi} are as follows.
+For DPIs $\mathrm{dp}_1 = \tup{F_1,R_1,I_1,\mathrm{exec}_1,\mathrm{eval}_1}$ and $\mathrm{dp}_2 = \tup{F_2,R_2,I_2,\mathrm{exec}_2,\mathrm{eval}_2}$:
+\begin{itemize}
+    \item if $R_1 = F_2$, $\mathrm{series}(\mathrm{dp}_1,\mathrm{dp}_2)$ has implementations $\{ \tup{i_1,i_2} \mid \mathrm{eval}_1(i_1) \leq \mathrm{exec}_2(i_2) \}$, with $\mathrm{exec}\tup{i_1,i_2} = \mathrm{exec}_1(i_1)$ and $\mathrm{eval}\tup{i_1,i_2} = \mathrm{eval}_2(i_2)$;
+    \item $\mathrm{par}(\mathrm{dp}_1,\mathrm{dp}_2)$ has implementations $I_1 \times I_2$, with $\mathrm{exec} = \mathrm{exec}_1 \times \mathrm{exec}_2$ and $\mathrm{eval} = \mathrm{eval}_1 \times \mathrm{eval}_2$;
+    \item for a DPI $\mathrm{dp} = \tup{F_1 \times R, R, I, \tup{\mathrm{exec}_1,\mathrm{exec}_2}, \mathrm{eval}}$, $\mathrm{loop}(\mathrm{dp}) = \tup{F_1, R, I', \mathrm{exec}_1, \mathrm{eval}}$ with $I' = \{ i \in I \mid \mathrm{eval}(i) \leq \mathrm{exec}_2(i) \}$.
+\end{itemize}
+
+\begin{proposition}
+    \label{prop:loop-is-dagger}
+    Let $d_1$, $d_2$, $d$ be the feasibility relations of $\mathrm{dp}_1$, $\mathrm{dp}_2$, $\mathrm{dp}$.
+    \begin{enumerate}[label=(\alph*)]
+        \item The feasibility relation of $\mathrm{series}(\mathrm{dp}_1,\mathrm{dp}_2)$ is $d_1 \then d_2$.
+        \item The feasibility relation of $\mathrm{par}(\mathrm{dp}_1,\mathrm{dp}_2)$ is $d_1 \otimes d_2$.
+        \item The feasibility relation of $\mathrm{loop}(\mathrm{dp})$ is the dagger $d\dg = \Tr^{R}_{F_1,R}(d \then \delta_R)$ of $d \colon F_1 \otimes R \profto R$.
+    \end{enumerate}
+\end{proposition}
+\begin{proof}
+    (a) $\rel{f}{(d_1 \then d_2)}{r}$ if and only if there are $q$, $i_1$, $i_2$ with $f \leq \mathrm{exec}_1(i_1)$, $\mathrm{eval}_1(i_1) \leq q \leq \mathrm{exec}_2(i_2)$, and $\mathrm{eval}_2(i_2) \leq r$.
+    Such a $q$ exists if and only if $\mathrm{eval}_1(i_1) \leq \mathrm{exec}_2(i_2)$.
+    (b) is clear.
+
+    (c) By \cref{prop:dagger-mrel}, $\rel{f_1}{d\dg}{r}$ if and only if there is $y \leq r$ with $\rel{\tup{f_1,y}}{d}{y}$, that is, if and only if there are $y \leq r$ and $i \in I$ with $f_1 \leq \mathrm{exec}_1(i)$, $y \leq \mathrm{exec}_2(i)$, and $\mathrm{eval}(i) \leq y$.
+    If so, then $\mathrm{eval}(i) \leq \mathrm{exec}_2(i)$, so $i \in I'$, and $\mathrm{eval}(i) \leq r$; hence $f_1$ is related to $r$ by the feasibility relation of $\mathrm{loop}(\mathrm{dp})$.
+    Conversely, if $i \in I'$ with $f_1 \leq \mathrm{exec}_1(i)$ and $\mathrm{eval}(i) \leq r$, take $y = \mathrm{eval}(i)$.
+\end{proof}
+
+\begin{figure}[ht]
+    \centering
+    \begin{tikzpicture}[sd]
+        \node[box, minimum height=14mm, minimum width=12mm] (d) at (0,0) {$d$};
+        \node[dot] (c) at (1.5,0) {};
+        \node[draw, circle, inner sep=1pt, font=\footnotesize] (le) at (0,-1.25) {$\leq$};
+        \draw[wire] (-2.0,0.35) node[left, lab] {$f_1 \in F_1$} -- (d.west |- 0,0.35);
+        \draw[wire] (d.east) -- (c);
+        \draw[wire, rounded corners=5pt] (c) -- (1.9,0.35) -- (2.9,0.35) node[right, lab] {$r \in R$};
+        \draw[wire, rounded corners=5pt] (c) -- (1.9,-0.35) -- (2.2,-0.35) -- (2.2,-1.25) -- (le);
+        \draw[wire, rounded corners=5pt] (le) -- (-1.2,-1.25) -- (-1.2,-0.35) -- (d.west |- 0,-0.35);
+        \node[lab] at (-1.55,-0.75) {$f_2$};
+        \node[lab] at (2.5,-0.8) {$r$};
+    \end{tikzpicture}
+    \caption{The loop of a design problem $d \colon F_1 \otimes R \profto R$: the requirement $r$ is copied, and one copy is fed back as the functionality $f_2$, subject to $r \leq f_2$. This is the dagger of $d$.}
+    \label{fig:loop}
+\end{figure}
+
+So ``loop'' is the dagger of \cref{sec:dagger}, and all of its general properties are available:
+\begin{itemize}
+    \item $\widehat{d\dg}(f_1) = \up \E_{f_1}(d)$, the upper closure of the exact loop values $\{ r \mid r \in \hatd(f_1,r) \}$ (\cref{prop:dagger-mrel}).
+          This is the description $h_{\mathrm{loop}}(f_1) = \Min\{ r \mid \exists f_2 \colon r \in h(f_1,f_2),\ r \leq f_2 \}$ of \cite[eq.~(14)--(15)]{censi}, in terms of upper sets.
+    \item The general feedback operation, the trace, can be expressed by the loop: by \cref{prop:trace-from-dagger}, $\Tr^{C}_{A,B}(d)$ is obtained by looping the design problem $\tilde d \colon A \otimes (B \otimes C) \profto B \otimes C$ which ignores the functionality of type $B$, and then discarding the requirement of type $C$.
+          This is the reduction ``to Conway form'' in \cite[Sec.~VI]{censi} and in the draft chapter of the book.
+    \item The loop satisfies the fixed-point equation $d\dg = \delta \then (\id \otimes d\dg) \then d$ only for copyable $d$ (\cref{thm:dagger}); in general only $d\dg \subseteq \delta \then (\id \otimes d\dg) \then d$ (\cref{prop:lax-fixed-point}).
+          So the loop of a design problem is in general \emph{not} a fixed point of anything in the category of design problems.
+          It is a fixed point one level up, on upper sets; this is \cref{sec:kleene}.
+\end{itemize}
+
+\subsection{Functional design problems}
+
+\begin{theorem}
+    \label{thm:functional-loop}
+    Let $u \colon A \times X \to B \times X$ be a monotone function between posets such that $u_2$ has parametrized least prefixed points (for instance: $X$ is a complete lattice; or $X$ is a pointed $\omega$-complete poset and $u_2$ is $\omega$-continuous in $x$).
+    Consider the design problem $\comp{u} \colon A \otimes X \profto B \otimes X$, ``the functionalities $a$ and $x$ are feasible with the requirements $b$ and $x'$ if and only if $u(a,x) \leq \tup{b,x'}$''.
+    Then the design problem with the loop closed has, for each functionality $a$, the single minimal requirement
+    \begin{equation*}
+        b_{\min}(a) = u_1(a, x^{\ast}_a), \qquad x^{\ast}_a = \lfp(u_2(a,-)) \quad \text{the least solution of } x = u_2(a,x),
+    \end{equation*}
+    that is, $\widehat{\Tr^{X}_{A,B}(\comp{u})}(a) = \up b_{\min}(a)$.
+\end{theorem}
+\begin{proof}
+    This is \cref{thm:main}(b).
+\end{proof}
+
+\begin{example}[A vehicle and its battery]
+    \label{exa:vehicle}
+    Let $A = B = X = \Rbar$.
+    A vehicle has to carry a payload of mass $a$.
+    To carry a total mass $m$ it needs a battery of mass $\kappa m$, and a battery of mass $c$ costs $\beta c$, for constants $\kappa, \beta > 0$.
+    The battery is carried by the vehicle: with a battery of mass $c$ on board, the mass to carry is $a + c$.
+    So the component is the companion of
+    \begin{equation*}
+        u \colon \Rbar \times \Rbar \to \Rbar \times \Rbar, \qquad u(a,c) = \tup{\beta c,\ \kappa(a + c)},
+    \end{equation*}
+    that is, $\rel{\tup{a,c}}{\comp{u}}{\tup{b,c'}}$ if and only if $\beta c \leq b$ and $\kappa(a+c) \leq c'$ (this is the example of the feedback chapter of the book).
+    The poset $\Rbar$ is a complete lattice, so \cref{thm:functional-loop} applies.
+    For $\kappa < 1$ and $a < \infty$, the prefixed points of $c \mapsto \kappa(a+c)$ are $\infty$ and the numbers $c \geq \kappa a/(1-\kappa)$, so
+    \begin{equation*}
+        x^{\ast}_a = \frac{\kappa}{1-\kappa}\, a, \qquad \rel{a}{\Tr(\comp{u})}{b} \iff \frac{\beta\kappa}{1-\kappa}\, a \leq b .
+    \end{equation*}
+    For $\kappa \geq 1$ and $a > 0$ the only prefixed point is $\infty$: the loop is feasible only with infinite cost.
+
+    The function $c \mapsto \kappa(a+c)$ has two fixed points for $\kappa < 1$, namely $x^{\ast}_a$ and $\infty$.
+    If one forgets the order and computes the trace of the graph of $u$ in $\Rel$, one obtains both: $a$ is related to $b = \beta x^{\ast}_a$ and to $b = \infty$.
+    In $\mRel$ the second solution is absorbed into the upper closure of the first.
+    The least fixed point is the limit of the iteration $c_0 = 0$, $c_{n+1} = \kappa(a + c_n)$, that is, of the partial sums of the geometric series $\kappa a (1 + \kappa + \kappa^2 + \dots)$: the battery needed for the payload, the battery needed to carry that battery, and so on.
+    This is Kleene's algorithm, the subject of the next section.
+\end{example}
+
+\section{Kleene's algorithm}
+\label{sec:kleene}
+
+The trace formula \cref{eq:mrel-trace} is a specification, not an algorithm: it quantifies over all loop values.
+Kleene's algorithm computes a least fixed point by iteration from the least element.
+In this section we prove Kleene's theorem, apply it to functional loops, where it computes the trace, and then analyse the iteration on upper sets and on antichains which is used in \cite{censi} to solve co-design problems with loops.
+
+\subsection{Kleene's fixed-point theorem}
+
+\begin{definition}
+    A poset $X$ is \emph{$\omega$-complete} if every increasing sequence $x_0 \leq x_1 \leq x_2 \leq \cdots$ in $X$ has a supremum, and \emph{pointed} if it has a least element $\bot$.
+    A function $g \colon X \to Y$ between $\omega$-complete posets is \emph{$\omega$-continuous} if it is monotone and $g(\sup_n x_n) = \sup_n g(x_n)$ for every increasing sequence.
+\end{definition}
+
+Complete lattices, and directed-complete posets (``DCPOs''), are $\omega$-complete, and a Scott-continuous function (one which preserves suprema of directed sets) is $\omega$-continuous.
+Finite products of $\omega$-complete posets are $\omega$-complete, with suprema computed in each component.
+
+\begin{theorem}[Kleene]
+    \label{thm:kleene}
+    Let $X$ be a pointed $\omega$-complete poset and $g \colon X \to X$ an $\omega$-continuous function.
+    \begin{enumerate}[label=(\alph*)]
+        \item $\bot \leq g(\bot) \leq g^2(\bot) \leq \cdots$ is an increasing sequence.
+        \item Every prefixed point $x$ of $g$ satisfies $g^n(\bot) \leq x$ for all $n$.
+        \item $x^{\ast} \defeq \sup_n g^n(\bot)$ is the least prefixed point of $g$; in particular it is the least fixed point: $x^{\ast} = \lfp g$.
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    (a) $\bot \leq g(\bot)$ since $\bot$ is the least element, and $g^n(\bot) \leq g^{n+1}(\bot)$ implies $g^{n+1}(\bot) \leq g^{n+2}(\bot)$ since $g$ is monotone.
+
+    (b) By induction: $\bot \leq x$, and $g^n(\bot) \leq x$ implies $g^{n+1}(\bot) \leq g(x) \leq x$.
+
+    (c) By continuity, $g(x^{\ast}) = \sup_n g^{n+1}(\bot) = x^{\ast}$; the last equality holds because dropping the first term $\bot$ of an increasing sequence does not change its supremum.
+    So $x^{\ast}$ is a fixed point, in particular a prefixed point.
+    By (b), every prefixed point is an upper bound of the sequence, hence above $x^{\ast}$.
+\end{proof}
+
+The \emph{Kleene iteration} is the computation of $g^n(\bot)$ for $n = 0, 1, 2, \dots$
+Part (b) is as important in practice as part (c): every iterate is a \emph{certified lower bound} for all prefixed points, in particular for all fixed points.
+If $g^{n+1}(\bot) = g^n(\bot)$ for some $n$, the iteration has found $\lfp g$ exactly; this must happen if $X$ has no infinite strictly increasing sequence.
+
+\begin{remark}[What continuity is for]
+    \label{rem:continuity}
+    If $g$ is only monotone, (a) and (b) still hold, but $x^{\ast}$ need not be a fixed point.
+    Let $X = \N \cup \{\infty, \infty'\}$ with $n < \infty < \infty'$, and $g(n) = n+1$, $g(\infty) = g(\infty') = \infty'$.
+    Then $x^{\ast} = \infty$, but the only fixed point is $\infty'$.
+    In a complete lattice the least fixed point still exists (\cref{thm:tarski}), and it is reached by continuing the iteration transfinitely, but not in general after $\omega$ steps.
+    Continuity is exactly the assumption that the limit of the iteration can be taken ``in one step''.
+\end{remark}
+
+\begin{proposition}[Parameters {\cite[Lemma~8]{censi}}]
+    \label{prop:kleene-param}
+    Let $A$ and $X$ be $\omega$-complete posets, $X$ pointed, and $g \colon A \times X \to X$ an $\omega$-continuous function.
+    Then $g$ has parametrized least prefixed points, and $\lfp g \colon A \to X$ is $\omega$-continuous.
+\end{proposition}
+\begin{proof}
+    For each $a$, the function $g_a$ is $\omega$-continuous, so $\lfp(g_a) = \sup_n h_n(a)$ by \cref{thm:kleene}, where $h_0(a) = \bot$ and $h_{n+1}(a) = g(a, h_n(a))$.
+    By induction, each $h_n \colon A \to X$ is $\omega$-continuous: $h_{n+1}$ is the composite of the $\omega$-continuous functions $a \mapsto \tup{a, h_n(a)}$ and $g$.
+    Let $a_0 \leq a_1 \leq \cdots$ be an increasing sequence in $A$ with supremum $a$.
+    Then
+    \begin{equation*}
+        \lfp g(a) = \sup_n h_n(\sup_k a_k) = \sup_n \sup_k h_n(a_k) = \sup_k \sup_n h_n(a_k) = \sup_k \lfp g(a_k),
+    \end{equation*}
+    where the two iterated suprema agree because both are the supremum of the set $\{ h_n(a_k) \mid n, k \in \N \}$.
+    (Monotonicity of $\lfp g$ is \cref{lem:param-lfp-monotone}.)
+\end{proof}
+
+Together with \cref{prop:lfp-conway}, this shows that $\wCppo$ is a category of posets with least fixed points, as claimed in \cref{exa:lfp-categories}(b).
+
+\subsection{Functional loops: Kleene's iteration computes the trace}
+
+\begin{theorem}
+    \label{thm:kleene-functional}
+    Let $A$, $B$, $X$ be $\omega$-complete posets, $X$ pointed, and $u \colon A \times X \to B \times X$ an $\omega$-continuous function.
+    For $a \in A$ define
+    \begin{equation*}
+        c_0(a) = \bot, \qquad c_{n+1}(a) = u_2(a, c_n(a)), \qquad b_n(a) = u_1(a, c_n(a)).
+    \end{equation*}
+    Then the sequences $c_n(a)$ and $b_n(a)$ are increasing, and
+    \begin{equation*}
+        \widehat{\Tr^{X}_{A,B}(\comp{u})}(a) = \up \sup_n b_n(a) = \bigcap_{n} \up b_n(a).
+    \end{equation*}
+\end{theorem}
+\begin{proof}
+    By \cref{thm:kleene}, $\sup_n c_n(a) = \lfp(u_2(a,-))$ is a least prefixed point.
+    By \cref{thm:main}(b), $\widehat{\Tr(\comp{u})}(a) = \up u_1(a, \sup_n c_n(a))$, and $u_1(a, \sup_n c_n(a)) = \sup_n b_n(a)$ since $u_1$ is $\omega$-continuous.
+    An element is above the supremum of a sequence if and only if it is above all of its members.
+\end{proof}
+
+So, for a functional design problem with a loop, the algorithm is: start with the least value $\bot$ on the loop wire; repeatedly feed the produced loop value back in; the outputs $b_n(a)$ increase to the minimal requirement of the closed loop.
+After $n$ rounds, all requirements which are not above $b_n(a)$ are known to be infeasible.
+The $n$-th round is the diagram in which the loop has been ``unrolled'' $n$ times, with $\bot$ at the open end.
+For the vehicle of \cref{exa:vehicle}, $c_n(a) = \kappa a (1 + \kappa + \dots + \kappa^{n-1})$ and $b_n(a) = \beta c_n(a)$.
+
+\subsection{Relational loops: the iteration on upper sets}
+\label{sec:kleene-upper}
+
+A general design problem with a loop is not functional: for a given functionality there are several minimal requirements, or infinitely many, and the loop value is not determined by a function.
+The idea of \cite{censi} is to iterate on sets of loop values instead.
+Throughout this subsection, $d \colon A \otimes X \profto X$ is a monotone relation, $a \in A$ is fixed, and we write
+\begin{equation*}
+    \E_a = \E_a(d) = \{\, x \mid x \in \hatd(a,x) \,\}, \qquad \widehat{d\dg}(a) = \up \E_a
+\end{equation*}
+(\cref{prop:dagger-mrel}).
+Recall that $x \leq x'$ implies $\hatd(a,x) \supseteq \hatd(a,x')$.
+
+\begin{definition}
+    \label{def:phi}
+    For an upper set $S \subseteq X$ let
+    \begin{equation*}
+        \Phi_a(S) \defeq \bigcup_{x \in S} \bigl( \hatd(a,x) \cap \up x \bigr).
+    \end{equation*}
+    An element $x \in X$ is \emph{$n$-step feasible} (for $a$) if there is a chain $x = y_0 \geq y_1 \geq \dots \geq y_n$ in $X$ with $y_k \in \hatd(a, y_{k+1})$ for all $k < n$.
+\end{definition}
+
+In words: $x'$ belongs to $\Phi_a(S)$ if it is a feasible requirement for $a$ together with some loop functionality $x \in S$ which it dominates, $x \leq x'$.
+A loop value in the sense of \cref{def:exact-loop-values} reproduces itself; an $n$-step feasible value can be traced back $n$ rounds.
+
+\begin{lemma}
+    \label{lem:phi}
+    \begin{enumerate}[label=(\alph*)]
+        \item $\Phi_a(S)$ is an upper set, and $\Phi_a(S) \subseteq S$.
+        \item $\Phi_a$ is monotone for inclusion and preserves arbitrary unions.
+        \item $\Phi_a(S) = e_a[S]$, where $e_a \defeq \{ \tup{x,x'} \mid x \leq x' \text{ and } \rel{\tup{a,x}}{d}{x'} \}$ is a monotone relation $X \profto X$, the intersection of $d_a$ with the identity relation of $X$.
+        \item $\Phi_a^{n}(X)$ is the set of $n$-step feasible elements.
+        \item $\Phi_a(\up \E_a) = \up \E_a$.
+    \end{enumerate}
+\end{lemma}
+\begin{proof}
+    (a) Each $\hatd(a,x) \cap \up x$ is an upper set contained in $\up x \subseteq S$.
+    (b) and (c) are clear from the definition; $e_a$ is a monotone relation because $d_a$ and $\leq$ are.
+    (d) By induction: $x \in \Phi_a(\Phi_a^{n}(X))$ if and only if there is an $n$-step feasible $y_1 \leq x$ with $x \in \hatd(a,y_1)$.
+    (e) If $x \in \E_a$, then $x \in \hatd(a,x) \cap \up x \subseteq \Phi_a(\up \E_a)$; since $\Phi_a(\up \E_a)$ is an upper set, $\up \E_a \subseteq \Phi_a(\up \E_a)$.
+    The other inclusion is (a).
+\end{proof}
+
+By (a) and (b), in the order of $\U X$ (reverse inclusion) the function $\Phi_a \colon \U X \to \U X$ is monotone and \emph{inflationary}: $S \leq \Phi_a(S)$.
+The least element of $\U X$ is $X$.
+So the Kleene iteration of $\Phi_a$ is the decreasing sequence of upper sets
+\begin{equation*}
+    S_0 = X \ \supseteq\ S_1 = \Phi_a(X) \ \supseteq\ S_2 = \Phi_a^2(X) \ \supseteq\ \cdots, \qquad S_{\omega} \defeq \bigcap_n S_n .
+\end{equation*}
+Since $\U X$ is a complete lattice, $\Phi_a$ has a least fixed point in $\U X$ (\cref{thm:tarski}); in terms of inclusion it is the \emph{greatest} upper set $K_a$ with $\Phi_a(K_a) = K_a$, and by (c) and \cref{lem:nu},
+\begin{equation*}
+    K_a = \gfp(e_a).
+\end{equation*}
+There are now three upper sets to compare: the loop $\up \E_a$ which we want to compute, the least fixed point $K_a$ of $\Phi_a$ in $\U X$, and the limit $S_{\omega}$ of the Kleene iteration.
+
+\begin{theorem}[Soundness]
+    \label{thm:soundness}
+    For every monotone relation $d \colon A \otimes X \profto X$ and every $a \in A$,
+    \begin{equation*}
+        \widehat{d\dg}(a) = \up \E_a \ \subseteq\ K_a \ \subseteq\ S_{\omega} \ \subseteq\ S_n \qquad \text{for all } n .
+    \end{equation*}
+    In particular, every requirement outside some $S_n$ is infeasible for the closed loop; and if $S_n = \emptyset$ for some $n$, the closed loop is infeasible for $a$.
+\end{theorem}
+\begin{proof}
+    $\up \E_a$ is a fixed point of $\Phi_a$ by \cref{lem:phi}(e), and $K_a$ is the greatest one.
+    From $K_a \subseteq X$ and monotonicity, $K_a = \Phi_a^n(K_a) \subseteq \Phi_a^n(X) = S_n$.
+\end{proof}
+
+No assumption is needed for soundness.
+The two inclusions can be strict (\cref{sec:counterexamples}); the next two theorems give conditions under which they are equalities.
+
+\begin{theorem}[Exactness: the least fixed point is the loop]
+    \label{thm:exactness}
+    Suppose that one of the following conditions holds.
+    \begin{enumerate}[label=(\Alph*), start=23]
+        \item $X$ is well-founded.
+    \end{enumerate}
+    \begin{enumerate}[label=(\Alph*), start=3]
+        \item Every decreasing sequence in $X$ has an infimum, and each of the upper sets $\hatd(a,x)$, $x \in X$, is closed under infima of decreasing sequences.
+    \end{enumerate}
+    Then $K_a = \up \E_a$: the loop $\widehat{d\dg}(a)$ is the least fixed point of $\Phi_a$ in $\U X$.
+\end{theorem}
+\begin{proof}
+    By \cref{thm:soundness} it remains to show $S \subseteq \up \E_a$ for every upper set $S$ with $S \subseteq \Phi_a(S)$.
+    Let $s \in S$.
+
+    Assume (W).
+    Let $m$ be a minimal element of the non-empty set $S \cap \dn s$.
+    Since $m \in S \subseteq \Phi_a(S)$, there is $y \in S$ with $y \leq m$ and $m \in \hatd(a,y)$.
+    Then $y \in S \cap \dn s$, so $y = m$ by minimality.
+    Hence $m \in \hatd(a,m)$, that is, $m \in \E_a$, and $s \in \up \E_a$.
+
+    Assume (C).
+    Using $S \subseteq \Phi_a(S)$ repeatedly, choose $s = s_0 \geq s_1 \geq s_2 \geq \cdots$ in $S$ with $s_n \in \hatd(a, s_{n+1})$ for all $n$.
+    Let $s_{\infty} = \inf_n s_n$.
+    For every $n$ we have $s_{\infty} \leq s_{n+1}$, hence $s_n \in \hatd(a,s_{n+1}) \subseteq \hatd(a,s_{\infty})$.
+    So the decreasing sequence $(s_n)$ lies in $\hatd(a,s_{\infty})$, and by assumption $s_{\infty} \in \hatd(a,s_{\infty})$.
+    Hence $s_{\infty} \in \E_a$ and $s \in \up \E_a$.
+\end{proof}
+
+\begin{theorem}[Convergence: the Kleene iteration reaches the least fixed point]
+    \label{thm:convergence}
+    For $x \in X$ let
+    \begin{equation*}
+        G_x \defeq \{\, y \in X \mid y \leq x \text{ and } x \in \hatd(a,y) \,\},
+    \end{equation*}
+    the set of loop functionalities below $x$ for which $x$ is a feasible requirement; it is a lower set.
+    Suppose:
+    \begin{enumerate}[label=(Fin)]
+        \item For every $x \in X$ there is a finite set $F_x \subseteq G_x$ with $G_x = \dn F_x$.
+    \end{enumerate}
+    Then $\Phi_a\bigl(\bigcap_n T_n\bigr) = \bigcap_n \Phi_a(T_n)$ for every decreasing sequence $T_0 \supseteq T_1 \supseteq \cdots$ of upper sets, that is, $\Phi_a$ is $\omega$-continuous on $\U X$; and consequently $S_{\omega} = K_a$.
+
+    Condition (Fin) holds in each of the following cases:
+    \begin{enumerate}[label=(Fin\arabic*)]
+        \item $X$ is finite, or more generally $\dn x$ is finite for every $x \in X$ (for instance $X = \N^k$);
+        \item every directed subset of $X$ has a supremum, all antichains of $X$ are finite, and $\hatd(a, \sup D) = \bigcap_{y \in D} \hatd(a,y)$ for every directed $D \subseteq X$ (that is, $\hatd(a,-) \colon X \to \U X$ is Scott-continuous).
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    Note that $x \in \Phi_a(T)$ if and only if $G_x \cap T \neq \emptyset$.
+    Let $(T_n)$ be a decreasing sequence of upper sets and $x \in \bigcap_n \Phi_a(T_n)$.
+    For each $n$ choose $y_n \in G_x \cap T_n$, and $z_n \in F_x$ with $y_n \leq z_n$.
+    Then $z_n \in T_n$, because $T_n$ is an upper set.
+    Since $F_x$ is finite, some $z \in F_x$ is equal to $z_n$ for infinitely many $n$, and then $z \in T_n$ for all $n$, because the sequence is decreasing.
+    So $z \in G_x \cap \bigcap_n T_n$, and $x \in \Phi_a(\bigcap_n T_n)$.
+    The other inclusion holds because $\Phi_a$ is monotone.
+    Now \cref{thm:kleene}, applied to $\Phi_a$ on the pointed $\omega$-complete poset $\U X$, shows that $S_{\omega}$, which is the supremum of the sequence $\Phi_a^n(X)$ in $\U X$, is the least fixed point $K_a$.
+
+    (Fin1) $G_x \subseteq \dn x$ is finite; take $F_x = G_x$.
+
+    (Fin2) Let $D \subseteq G_x$ be a non-empty chain.
+    Then $\sup D \leq x$, and $x \in \bigcap_{y \in D} \hatd(a,y) = \hatd(a,\sup D)$; so $\sup D \in G_x$.
+    By Zorn's lemma, every element of $G_x$ lies below a maximal element of $G_x$.
+    The maximal elements of $G_x$ form an antichain $F_x$, which is finite by assumption, and $G_x = \dn F_x$ because $G_x$ is a lower set.
+\end{proof}
+
+\begin{corollary}[The algorithm for loops]
+    \label{cor:algorithm}
+    Let $d \colon A \otimes X \profto X$ be a design problem and $a \in A$.
+    Suppose that (W) or (C) holds, and (Fin).
+    Then the feasible requirements of the loop are computed by the Kleene iteration of $\Phi_a$ on upper sets, started at $X$:
+    \begin{equation*}
+        \widehat{d\dg}(a) = \bigcap_{n \geq 0} \Phi_a^{n}(X).
+    \end{equation*}
+    This holds in particular, without any further assumption on $d$,
+    \begin{enumerate}[label=(\roman*)]
+        \item if $X$ is finite; then the iteration stops after at most $|X|$ steps;
+        \item if $X = \N^k$, or any poset in which all sets $\dn x$ are finite;
+    \end{enumerate}
+    and
+    \begin{enumerate}[label=(\roman*), resume]
+        \item if $X$ is a well-founded directed-complete poset with finite antichains, for instance $\N^k$ with a top element added, and $\hatd(a,-) \colon X \to \U X$ is Scott-continuous.
+    \end{enumerate}
+\end{corollary}
+\begin{proof}
+    \Cref{thm:exactness,thm:convergence}.
+    A poset in which all $\dn x$ are finite is well-founded.
+    In (i), a strictly decreasing sequence of subsets of $X$ has at most $|X| + 1$ members.
+    That $\N^k \cup \{\top\}$ has finite antichains is Dickson's lemma.
+\end{proof}
+
+\begin{remark}[Termination]
+    For infinite $X$ the iteration need not stop, even when it converges: for $X = \N$ and $\hatd(a,x) = \up(x+1)$ we get $S_n = \up n$ and $S_{\omega} = \emptyset = \up \E_a$.
+    The loop is infeasible, every $S_n$ is a correct outer bound, but no finite stage certifies infeasibility.
+    In \cite{censi} a top element is added for this reason.
+\end{remark}
+
+For functional design problems the iteration on upper sets is the iteration on elements:
+
+\begin{proposition}
+    \label{prop:functional-consistency}
+    Let $d = \comp{g}$ for a monotone function $g \colon A \times X \to X$, where $X$ has a least element $\bot$.
+    Then $\Phi_a^{n}(X) = \up g_a^{n}(\bot)$ for all $n$.
+\end{proposition}
+\begin{proof}
+    We show that $\Phi_a(\up y) = \up g_a(y)$ whenever $y \leq g_a(y)$; the claim follows by induction, since $y = g_a^n(\bot)$ satisfies $y \leq g_a(y)$ and $X = \up \bot$.
+    For $x \geq y$ we have $\hatd(a,x) \cap \up x \subseteq \up g_a(x) \subseteq \up g_a(y)$, so $\Phi_a(\up y) \subseteq \up g_a(y)$.
+    And $\hatd(a,y) \cap \up y = \up g_a(y) \cap \up y = \up g_a(y)$, because $g_a(y) \geq y$.
+\end{proof}
+
+\subsection{The iteration on antichains}
+\label{sec:kleene-antichains}
+
+Upper sets are infinite objects; in computations one represents them by their minimal elements.
+By \cref{lem:antichains} this is possible if $X$ is well-founded.
+The following lemma shows that $\Phi_a$ only needs to be evaluated on generators.
+
+\begin{lemma}
+    \label{lem:phi-generators}
+    Let $R \subseteq X$ be any subset, and for each $r \in R$ let $h(r) \subseteq X$ be a subset with $\up h(r) = \hatd(a,r)$.
+    Then
+    \begin{equation*}
+        \Phi_a(\up R) = \bigcup_{r \in R} \bigl( \up h(r) \cap \up r \bigr).
+    \end{equation*}
+    If $X$ has binary suprema, then $\up h(r) \cap \up r = \up \{ m \vee r \mid m \in h(r) \}$.
+\end{lemma}
+\begin{proof}
+    ``$\supseteq$'' holds since $R \subseteq \up R$.
+    For ``$\subseteq$'', let $x \in \up R$ and $y \in \hatd(a,x) \cap \up x$.
+    Choose $r \in R$ with $r \leq x$.
+    Then $y \in \hatd(a,x) \subseteq \hatd(a,r)$ and $y \geq x \geq r$.
+    The last statement is the definition of the supremum.
+\end{proof}
+
+\begin{definition}
+    \label{def:phi-antichain}
+    Let $X$ be well-founded, and $h(r) \defeq \Min \hatd(a,r)$.
+    For an antichain $R \in \An X$ let
+    \begin{equation*}
+        \Phi^{\An}_a(R) \defeq \Min \bigcup_{r \in R} \bigl( \up h(r) \cap \up r \bigr) = \Min \Phi_a(\up R).
+    \end{equation*}
+\end{definition}
+
+If $X$ has binary suprema (for instance $X = \N^k$), then $\Phi^{\An}_a(R) = \Min \{ m \vee r \mid r \in R,\ m \in h(r) \}$: for every point $r$ of the current Pareto front, and every minimal requirement $m$ for the loop functionality $r$, take the least requirement which satisfies both $m$ and the loop constraint; then discard the dominated points.
+
+\begin{proposition}
+    \label{prop:antichain-iteration}
+    Let $X$ be well-founded.
+    \begin{enumerate}[label=(\alph*)]
+        \item Under the bijection $\Min \colon \U X \to \An X$ of \cref{lem:antichains}, $\Phi^{\An}_a$ corresponds to $\Phi_a$.
+              In particular $\Phi^{\An}_a$ is monotone for the order of $\An X$, and $(\Phi^{\An}_a)^n(\Min X) = \Min \Phi_a^n(X)$ for all $n$.
+              (If $X$ has a least element, $\Min X = \{\bot\}$.)
+        \item An antichain $R$ is a prefixed point of $\Phi^{\An}_a$, that is, $\Phi^{\An}_a(R) \leq_{\An X} R$, if and only if $R \subseteq \E_a$.
+        \item The least prefixed point, and the least fixed point, of $\Phi^{\An}_a$ is $\Min \E_a = \Min \widehat{d\dg}(a)$, the antichain of minimal requirements of the loop.
+        \item If moreover (Fin) holds, then $\up \Min \E_a = \bigcap_n \up (\Phi^{\An}_a)^n(\Min X)$.
+    \end{enumerate}
+\end{proposition}
+\begin{proof}
+    (a) $\Min \Phi_a(\up R) = \Phi^{\An}_a(R)$ by \cref{lem:phi-generators}, and $\up$ and $\Min$ are mutually inverse isomorphisms of posets.
+
+    (b) By (a), $R$ is a prefixed point if and only if $\Phi_a(\up R) \supseteq \up R$, that is (\cref{lem:phi}(a)), if and only if $\up R$ is a fixed point of $\Phi_a$.
+    If $R \subseteq \E_a$, then $\up R \subseteq \Phi_a(\up R)$ as in the proof of \cref{lem:phi}(e).
+    Conversely, let $\up R \subseteq \Phi_a(\up R)$ and $r \in R$.
+    There is $y \in \up R$ with $y \leq r$ and $r \in \hatd(a,y)$; since $r$ is minimal in $\up R$, $y = r$, so $r \in \E_a$.
+
+    (c) By (b) and \cref{lem:antichains}, $\Min \E_a$ is a prefixed point, and every prefixed point $R$ satisfies $\up R \subseteq \up \E_a = \up \Min \E_a$, that is, $\Min \E_a \leq_{\An X} R$.
+    A least prefixed point is a least fixed point (\cref{lem:lpp-is-lfp}).
+    (This is also \cref{thm:exactness} under (W), transported along $\Min$.)
+
+    (d) is \cref{cor:algorithm}, transported along $\Min$.
+\end{proof}
+
+\begin{example}[The formula of \cite{censi}, read literally, is not monotone]
+    \label{exa:literal}
+    In \cite[Def.~22, eq.~(26)]{censi} (and in the draft chapter of the book) the map on antichains is written as
+    \begin{equation*}
+        \Psi_a(R) = \Min \bigcup_{r \in R} \bigl( h(r) \cap \up r \bigr),
+    \end{equation*}
+    with the \emph{antichain} $h(r)$ in place of the upper set $\up h(r)$.
+    This is a different map: it keeps only those minimal requirements $m \in h(r)$ which happen to satisfy the loop constraint $m \geq r$, instead of the least requirements above both.
+    Let $X = \{0,1\}^2$ with $\bot = \tup{0,0}$, $p = \tup{1,0}$, $q = \tup{0,1}$, $\top = \tup{1,1}$, let $A = I$, and let $d$ be the design problem with
+    \begin{equation*}
+        h(\bot) = \{p,q\}, \qquad h(p) = \{q\}, \qquad h(q) = \{p\}, \qquad h(\top) = \{\top\}
+    \end{equation*}
+    (``to provide $p$ one needs $q$, and to provide $q$ one needs $p$'').
+    The corresponding upper sets $\hatd(\bot) = \{p,q,\top\}$, $\hatd(p) = \{q,\top\}$, $\hatd(q) = \{p,\top\}$, $\hatd(\top) = \{\top\}$ decrease as the argument increases, so $d$ is a monotone relation.
+    The only exact loop value is $\top$, so the loop has the minimal requirement $\top$: $\Min \E = \{\top\}$.
+    The two iterations, started at $\{\bot\}$, are
+    \begin{align*}
+        \Phi^{\An} \colon & \quad \{\bot\} \mapsto \{p,q\} \mapsto \{\top\} \mapsto \{\top\}, \\
+        \Psi \colon & \quad \{\bot\} \mapsto \{p,q\} \mapsto \emptyset \mapsto \emptyset,
+    \end{align*}
+    because $h(p) \cap \up p = \{q\} \cap \{p,\top\} = \emptyset$, whereas $\up h(p) \cap \up p = \{\top\}$.
+    So the iteration of $\Psi$ reports ``infeasible'', which is wrong.
+    The map $\Psi$ is not monotone: $\{p,q\} \leq \{\top\}$ in $\An X$, but $\Psi(\{p,q\}) = \emptyset \not\leq \{\top\} = \Psi(\{\top\})$.
+    Hence Kleene's theorem does not apply to it.
+\end{example}
+
+The example in \cite[Sec.~VIII-A]{censi} itself uses the correct map: there the union is taken over $\up\tup{x,y} \cap \{ \tup{a,b} \mid a + b \geq \dots \}$, an intersection of two upper sets.
+The following proposition says precisely what remains true of the literal formula.
+
+\begin{proposition}
+    \label{prop:literal}
+    Let $X$ be well-founded, $h(r) = \Min \hatd(a,r)$, and $\Psi_a(R) = \Min \bigcup_{r \in R} ( h(r) \cap \up r )$ for $R \in \An X$.
+    Then $\Min \E_a$ is the least prefixed point and the least fixed point of $\Psi_a$ in $\An X$.
+    However, $\Psi_a$ is in general not monotone, and its iteration from the least antichain need not converge to $\Min \E_a$.
+\end{proposition}
+\begin{proof}
+    Let $\E'_a = \{ r \mid r \in h(r) \}$.
+    We claim $\Min \E_a \subseteq \E'_a \subseteq \E_a$.
+    The second inclusion is clear.
+    For the first, let $r \in \Min \E_a$ and suppose $r' \in \hatd(a,r)$ with $r' \leq r$.
+    Then $r' \in \hatd(a,r) \subseteq \hatd(a,r')$, so $r' \in \E_a$, and $r' = r$ by minimality.
+    Hence $r \in \Min \hatd(a,r)$.
+
+    Next, $\Psi_a(R) \leq_{\An X} R$ if and only if $R \subseteq \E'_a$.
+    If $R \subseteq \E'_a$, then every $r \in R$ lies in the union $V = \bigcup_{r \in R} (h(r) \cap \up r)$, and $\up \Min V = \up V$ by \cref{lem:antichains}; so $\up \Psi_a(R) \supseteq \up R$.
+    Conversely (this is the argument of \cite[p.~10]{censi}), let $\up \Psi_a(R) \supseteq \up R$ and $r_0 \in R$.
+    There are $r_1 \leq r_0$ and $r_2 \in R$ with $r_1 \in h(r_2) \cap \up r_2$.
+    Then $r_2 \leq r_1 \leq r_0$ with $r_0, r_2 \in R$, so $r_2 = r_1 = r_0$ and $r_0 \in h(r_0)$.
+
+    So $\Min \E_a$ is a prefixed point, and every prefixed point $R$ satisfies $\up R \subseteq \up \E_a = \up \Min \E_a$.
+    Finally $\Min \E_a$ is a fixed point: with $R = \Min \E_a$ we have $R \subseteq V \subseteq \up R$, hence $\Min V = R$.
+    Since fixed points are prefixed points, it is the least fixed point.
+    The last statement is \cref{exa:literal}.
+\end{proof}
+
+So the characterization $h_{\mathrm{loop}}(f_1) = \operatorname{lfp}(\Psi_{f_1})$ of \cite[eq.~(23)]{censi} is correct for well-founded posets, also with the literal formula; what fails for the literal formula is the claim that this least fixed point is computed by Kleene's iteration.
+With $\Phi^{\An}_a$ in place of $\Psi_a$, both statements hold (\cref{prop:antichain-iteration}).
+
+\subsection{The iteration and Hasegawa's operator}
+
+The results of this section can be summarized in the language of \cref{sec:hasegawa}.
+
+\begin{proposition}
+    \label{prop:kleene-hasegawa}
+    Let $d \colon A \otimes X \profto X$ be a monotone relation, $a \in A$, and $e_a = d_a \cap {\leq} \colon X \profto X$ as in \cref{lem:phi}(c).
+    Regard $e_a$ as a morphism $I \otimes X \profto X$.
+    Then
+    \begin{equation*}
+        \widehat{d\dg}(a) = e_a\dg, \qquad K_a = e_a\ddg, \qquad \Phi_a^{n}(X) = (\underbrace{e_a \then \cdots \then e_a}_{n})[X] .
+    \end{equation*}
+    Hence \cref{thm:exactness} says: for a monotone relation $e \colon X \profto X$ which is contained in the identity relation of $X$, the dagger and Hasegawa's operator agree, $e\dg = e\ddg$, provided (W) or (C) holds.
+\end{proposition}
+\begin{proof}
+    $x \in \E(e_a)$ if and only if $\rel{x}{e_a}{x}$, if and only if $\rel{\tup{a,x}}{d}{x}$; so $e_a\dg = \up \E_a$ by \cref{prop:dagger-mrel}.
+    $K_a = \gfp(e_a) = e_a\ddg$ by \cref{def:ddagger-mrel}, and the last formula is \cref{lem:phi}(c) with \cref{lem:hat}.
+\end{proof}
+
+This explains the term ``$\cap \up r$'' in the iteration.
+Iterating the direct image $S \mapsto d_a[S]$ without it is the Kleene iteration for Hasegawa's fixed-point operator $d\ddg$ (\cref{thm:ddagger-mrel}(a)), which is in general strictly larger than the loop (\cref{prop:dagger-vs-ddagger}): it would accept the two-cycle of \cref{exa:hasegawa-bool} as a solution.
+Intersecting with the order relation makes the relation \emph{deflationary}, and for deflationary relations on well-founded posets an invariant upper set is generated by honest loop values.
+The $n$-th Kleene iterate is the loop unrolled $n$ times: the composite of $n$ copies of the design problem $e_a$, ``provide $x$, require $x' \geq x$ with $x' \in \hatd(a,x)$''.
+
+\subsection{Example: optimizing over the natural numbers}
+
+This is the example of \cite[Sec.~VIII-A]{censi}.
+Let $A = \N$, $X = \N \times \N$, and
+\begin{equation*}
+    \rel{\tup{c, \tup{x,y}}}{d}{\tup{x',y'}} \quad :\Longleftrightarrow \quad x' + y' \geq \lceil \sqrt{x}\, \rceil + \lceil \sqrt{y}\, \rceil + c .
+\end{equation*}
+This is a monotone relation $A \otimes X \profto X$, and it is not functional: $h(c,\tup{x,y}) = \Min \hatd(c,\tup{x,y})$ is the antichain of all $\tup{x',y'}$ with $x' + y' = \lceil \sqrt{x}\, \rceil + \lceil \sqrt{y}\, \rceil + c$.
+The exact loop values are the solutions of
+\begin{equation*}
+    x + y \geq \lceil \sqrt{x}\, \rceil + \lceil \sqrt{y}\, \rceil + c,
+\end{equation*}
+and the loop asks for the minimal ones.
+The poset $\N \times \N$ is well-founded and all sets $\dn\tup{x,y}$ are finite, so \cref{cor:algorithm}(ii) and \cref{prop:antichain-iteration} apply: the iteration $R_{n+1} = \Phi^{\An}_c(R_n)$, $R_0 = \{\tup{0,0}\}$, converges to the antichain of minimal solutions.
+One finds (bold: points which are already exact loop values):
+\begin{align*}
+    c = 1 \colon \quad
+    R_1 & = \{\tup{0,1},\tup{1,0}\}, &
+    R_2 & = \{\tup{0,2},\tup{1,1},\tup{2,0}\}, \\
+    R_3 & = \{\boldsymbol{\tup{0,3}},\tup{1,2},\tup{2,1},\boldsymbol{\tup{3,0}}\}, &
+    R_4 & = \{\boldsymbol{\tup{0,3}},\tup{2,2},\boldsymbol{\tup{3,0}}\}, \\
+    R_5 & = \{\boldsymbol{\tup{0,3}},\boldsymbol{\tup{3,0}}\} = R_6 ; \\
+    c = 2 \colon \quad
+    R_1 & = \{\tup{0,2},\tup{1,1},\tup{2,0}\}, &
+    R_2 & = \{\boldsymbol{\tup{0,4}},\tup{1,3},\tup{2,2},\tup{3,1},\boldsymbol{\tup{4,0}}\}, \\
+    R_3 & = \{\boldsymbol{\tup{0,4}},\tup{2,3},\tup{3,2},\boldsymbol{\tup{4,0}}\}, &
+    R_4 & = \{\boldsymbol{\tup{0,4}},\boldsymbol{\tup{3,3}},\boldsymbol{\tup{4,0}}\} = R_5 .
+\end{align*}
+For instance, for $c = 1$ and $r = \tup{1,1} \in R_2$ we have $h(1,r) = \{ \tup{x',y'} \mid x' + y' = 3 \}$, and the points of $\up h(1,r) \cap \up r$ which are minimal are $\tup{1,2}$ and $\tup{2,1}$.
+The results for $c = 0, \dots, 4$ are
+\begin{gather*}
+    \{\tup{0,0}\}, \qquad \{\tup{0,3},\tup{3,0}\}, \qquad \{\tup{0,4},\tup{3,3},\tup{4,0}\}, \\
+    \{\tup{0,6},\tup{3,4},\tup{4,3},\tup{6,0}\}, \qquad \{\tup{0,7},\tup{3,6},\tup{4,4},\tup{6,3},\tup{7,0}\}.
+\end{gather*}
+These sequences agree with the ones in the draft chapter of the book.
+The paper \cite{censi} prints different sequences for $c = 1$ and $c = 2$: it states that for $c = 1$ the iteration converges at $R_1 = \{\tup{0,1},\tup{1,0}\}$, but $\tup{0,1}$ is not a solution ($0 + 1 < 0 + 1 + 1$), and for $c = 2$ it gives $R_2 = \{\tup{0,4},\tup{2,2},\tup{4,0}\}$ and convergence one step earlier.
+The values for $c = 2, 3, 4$ printed there are correct.
+In this example the literal map $\Psi_c$ of \cref{exa:literal} happens to produce the same sequences as $\Phi^{\An}_c$.
+
+Each $R_n$ is a certified outer bound: every requirement which is not above a point of $R_n$ is infeasible (\cref{thm:soundness}).
+The points in bold are exact loop values; they are feasible, and they stay.
+The other points of $R_n$ are only $n$-step feasible.
+
+\subsection{Counterexamples}
+\label{sec:counterexamples}
+
+The hypotheses of \cref{thm:exactness,thm:convergence} cannot simply be dropped, and they are not implied by the hypotheses of \cite{censi} (posets which are directed-complete with a least element, and Scott-continuity of $h$).
+
+\begin{example}[The least fixed point of $\Phi_a$ is too large]
+    \label{exa:no-exactness}
+    Let $A = I$, $X = \Z$, and $\hatd(x) = \up(x+1)$, the companion of the successor function.
+    Then $\E = \emptyset$, so the loop is infeasible; but $\Phi(\Z) = \bigcup_x \up(x+1) = \Z$, so $K = S_{\omega} = \Z$.
+    Here $X$ is not well-founded and has no infima of decreasing sequences.
+    A variant in a complete lattice: $X = [0,1]$, $\hatd(x) = (x,1]$ for $x < 1$ and $\hatd(1) = \emptyset$.
+    Again $\E = \emptyset$, but $\Phi((0,1]) = (0,1]$, so $K = (0,1]$.
+    Here $\hatd(x)$ is not closed under infima, so (C) fails; and $\hatd(x)$ is not generated by its minimal elements, so this example cannot be expressed with antichains at all.
+\end{example}
+
+\begin{example}[The Kleene iteration does not reach the least fixed point]
+    \label{exa:tree}
+    Let $A = I$ and let $X$ consist of a least element $\bot$, a greatest element $\top$, and, for every $n \geq 1$, a chain $y^n_n < y^n_{n-1} < \dots < y^n_1$ of $n$ elements, where elements of different chains are incomparable (\cref{fig:tree}).
+    Define
+    \begin{equation*}
+        \hatd(\bot) = X \setminus \{\bot\}, \qquad \hatd(y^n_k) = \up y^n_{k-1} \ \ (2 \leq k \leq n), \qquad \hatd(y^n_1) = \{\top\}, \qquad \hatd(\top) = \emptyset .
+    \end{equation*}
+    These upper sets decrease as the argument increases, so this is a monotone relation $d \colon X \profto X$.
+    No element satisfies $x \in \hatd(x)$: the loop is infeasible, $\E = \emptyset$.
+    Every chain in $X$ is finite; so $X$ is well-founded, every directed subset has a greatest element, $X$ is a ``CPO'' in the sense of \cite{censi}, and every monotone function on $X$, in particular $\hatd$ and $h = \Min \hatd$, is Scott-continuous.
+    By \cref{thm:exactness}, $K = \emptyset$.
+    But the element $y^n_k$ is $m$-step feasible exactly for $m \leq n - k + 1$, and $\top$ is $m$-step feasible for every $m$ (through the $m$-th chain).
+    Hence
+    \begin{equation*}
+        S_{\omega} = \bigcap_n \Phi^n(X) = \{\top\} \neq \emptyset = \Phi(\{\top\}) = K .
+    \end{equation*}
+    The limit of the Kleene iteration is not a fixed point, and it wrongly suggests that $\top$ is feasible; $\Phi$ is not $\omega$-continuous.
+    Condition (Fin) fails: $G_{\top} = X \setminus \{\top\}$ has the infinitely many maximal elements $y^n_1$.
+    The iteration has to be continued for one more, transfinite, step.
+\end{example}
+
+\begin{figure}[ht]
+    \centering
+    \begin{tikzpicture}[scale=0.8]
+        \node[hasse, label=above:{\footnotesize$\top$}] (t) at (0,3.6) {};
+        \node[hasse, label=below:{\footnotesize$\bot$}] (b) at (0,-0.9) {};
+        % chain 1
+        \node[hasse, label=left:{\footnotesize$y^1_1$}] (a1) at (-3,1.35) {};
+        \draw (b) -- (a1) -- (t);
+        % chain 2
+        \node[hasse, label=left:{\footnotesize$y^2_1$}] (b1) at (-1.2,2.1) {};
+        \node[hasse, label=left:{\footnotesize$y^2_2$}] (b2) at (-1.2,0.6) {};
+        \draw (b) -- (b2) -- (b1) -- (t);
+        % chain 3
+        \node[hasse, label=right:{\footnotesize$y^3_1$}] (c1) at (0.6,2.5) {};
+        \node[hasse, label=right:{\footnotesize$y^3_2$}] (c2) at (0.6,1.35) {};
+        \node[hasse, label=right:{\footnotesize$y^3_3$}] (c3) at (0.6,0.2) {};
+        \draw (b) -- (c3) -- (c2) -- (c1) -- (t);
+        % chain 4
+        \node[hasse, label=right:{\footnotesize$y^4_1$}] (d1) at (2.6,2.7) {};
+        \node[hasse] (d2) at (2.6,1.8) {};
+        \node[hasse] (d3) at (2.6,0.9) {};
+        \node[hasse, label=right:{\footnotesize$y^4_4$}] (d4) at (2.6,0.0) {};
+        \draw (b) -- (d4) -- (d3) -- (d2) -- (d1) -- (t);
+        \node at (4.3,1.35) {$\cdots$};
+    \end{tikzpicture}
+    \caption{The poset of \cref{exa:tree}. Each element of a chain is a feasible requirement for the element just below it; $\top$ is feasible for the top of every chain.}
+    \label{fig:tree}
+\end{figure}
+
+\begin{example}[The loop does not preserve Scott-continuity]
+    \label{exa:scott}
+    Let $R$ consist of a least element $\bot$, a greatest element $\top$, and pairwise incomparable elements $r_m$, $m \in \N$, with $\bot < r_m < \top$.
+    Let $A = \N \cup \{\infty\}$ with its usual order, and define $d \colon A \otimes R \profto R$ by
+    \begin{align*}
+        \hatd(n, \bot) & = \{ r_m \mid m \geq n \} \cup \{\top\}, &
+        \hatd(n, r_m) & = \begin{cases} \{ r_m, \top \} & \text{if } m \geq n, \\ \emptyset & \text{if } m < n, \end{cases} &
+        \hatd(n, \top) & = \emptyset,
+    \end{align*}
+    for $n \in \N$, and $\hatd(\infty,\bot) = \{\top\}$, $\hatd(\infty, r_m) = \hatd(\infty,\top) = \emptyset$.
+    These are upper sets which decrease as either argument increases, so $d$ is a monotone relation.
+    Both $A$ and $R$ are directed-complete with least element, and $R$ has only finite chains, so that $R$ is well-founded and $\An R \cong \U R$ is a complete lattice.
+    The function $\hatd \colon A \times R \to \U R$ is Scott-continuous: every directed subset of $R$ has a greatest element, so it suffices to consider, for each fixed $r \in R$, an increasing sequence in $A$ with supremum $\infty$, and indeed $\hatd(\infty, r) = \bigcap_n \hatd(n,r)$ for each $r$.
+    So $d$ is the feasibility relation of a ``monotone'' DPI in the sense of \cite[Def.~13]{censi}: the posets are CPOs and $h = \Min \hatd$ is Scott-continuous.
+    The exact loop values are $\E_n = \{ r_m \mid m \geq n \}$ for $n \in \N$, and $\E_{\infty} = \emptyset$.
+    Hence
+    \begin{equation*}
+        \widehat{d\dg}(n) = \{ r_m \mid m \geq n \} \cup \{\top\}, \qquad \bigcap_{n} \widehat{d\dg}(n) = \{\top\} \neq \emptyset = \widehat{d\dg}(\infty).
+    \end{equation*}
+    So $\widehat{d\dg} \colon A \to \U R$ (equivalently $h_{\mathrm{loop}} \colon A \to \An R$) is monotone, but not Scott-continuous.
+    So the loop of this DPI is not ``monotone'' in the sense of \cite[Def.~13]{censi}.
+    This is a counterexample to \cite[Prop.~4]{censi} as stated, and it shows that \cite[Thm.~1]{censi} (the class of design problems with Scott-continuous $h$ is closed under interconnection) needs additional hypotheses.
+    The step of the proof which fails is the appeal to \cite[Lemma~8]{censi} (our \cref{prop:kleene-param}): it would require the map $\tup{f_1, S} \mapsto \Phi_{f_1}(S)$ to be Scott-continuous in both arguments, and it is not, because $\Phi$ involves a union over the infinitely many points of an antichain, and intersections do not commute with infinite unions.
+\end{example}
+
+\Cref{exa:tree,exa:scott} both use infinite antichains.
+For posets with finite antichains, condition (Fin2) of \cref{thm:convergence} shows that the Scott-continuity of $\hatd(a,-)$ does imply the $\omega$-continuity of $\Phi_a$; this, together with well-foundedness, is the situation of the discrete examples of \cite{censi}.
+For posets such as $\Rbar^k$, $k \geq 2$, which have infinite antichains and are not well-founded, conditions (C) and (Fin) have to be checked for the design problem at hand; they are conditions of compactness type, and we do not attempt a general analysis here.
+For functional design problems none of these difficulties arise (\cref{thm:kleene-functional}).
+
+\subsection{Summary: what is true about loops in co-design}
+
+\begin{enumerate}[label=(\arabic*)]
+    \item \emph{Closure under interconnection.}
+          Monotone relations are closed under series, parallel, and feedback composition, because $\mRel$ is a traced symmetric monoidal category.
+          No completeness or continuity assumption is needed for this, and it is the part of \cite[Thm.~1]{censi} which is unconditionally true.
+          Scott-continuity is \emph{not} preserved by feedback in general (\cref{exa:scott}).
+    \item \emph{The loop as a fixed point.}
+          The feasible set $\up \E_a$ of the loop is always a fixed point of $\Phi_a$ on upper sets, and it is the least fixed point in $\U X$ if $X$ is well-founded, or under the closedness condition (C) (\cref{thm:exactness}); not in general (\cref{exa:no-exactness}).
+          For well-founded $X$ this is the statement $h_{\mathrm{loop}}(f_1) = \operatorname{lfp}(\Phi_{f_1})$ of \cite[Thm.~2]{censi} for antichains (\cref{prop:antichain-iteration}).
+    \item \emph{Kleene's algorithm.}
+          The iteration from the least element is always sound (\cref{thm:soundness}).
+          It converges to the least fixed point under the finiteness condition (Fin) (\cref{thm:convergence}), which holds for finite posets, for $\N^k$, and for directed-complete posets with finite antichains when $\hatd(a,-)$ is Scott-continuous; not in general (\cref{exa:tree}).
+    \item \emph{The formula.}
+          On antichains, the iteration must use $\up h(r) \cap \up r$, not $h(r) \cap \up r$ (\cref{exa:literal,prop:literal}).
+    \item \emph{Functional design problems.}
+          If the design problem is the companion of a function with least fixed points, the loop is the companion of the least-fixed-point trace (\cref{thm:main}), and Kleene's iteration on elements computes it (\cref{thm:kleene-functional}).
+\end{enumerate}
+
+\section{Notes on the sources}
+\label{sec:notes}
+
+This section collects the places where the sources are incomplete or incorrect, and a few remarks on the draft chapters of the book.
+Every counterexample mentioned here is small and has been checked by hand; the finite ones have also been checked by machine (\cref{app:check}).
+
+\subsection{Censi, \emph{A Mathematical Theory of Co-Design}}
+
+\begin{enumerate}[label=(C\arabic*), leftmargin=3em]
+    \item \emph{The map $h$ and antichains.}
+          The paper works with $h(f) = \Min\{ \mathrm{eval}(i) \mid f \leq \mathrm{exec}(i) \} \in \An R$ and says that $h$ is monotone ``by construction''.
+          This is true if the upper sets $\hatd(f)$ are generated by their minimal elements, for instance if $R$ is well-founded (\cref{lem:antichains}), but not in general.
+          Let $R = \{\bot\} \cup (0,1] \cup \{q\}$, where $\bot$ is the least element, $(0,1]$ has its usual order, and $q$ is incomparable with the elements of $(0,1]$; this poset is directed-complete with a least element.
+          Let $F = \{0 < 1\}$ and take implementations $i_t$ for $t \in (0,1]$ with $\mathrm{exec}(i_t) = 0$, $\mathrm{eval}(i_t) = t$; $i_q$ with $\mathrm{exec}(i_q) = 0$, $\mathrm{eval}(i_q) = q$; and $i'$ with $\mathrm{exec}(i') = 1$, $\mathrm{eval}(i') = \tfrac12$.
+          Then $h(0) = \Min((0,1] \cup \{q\}) = \{q\}$ and $h(1) = \{\tfrac12\}$, and $h(0) \not\leq h(1)$ because $\up q = \{q\}$ does not contain $\tfrac12$.
+          The remedy is to work with the upper sets $\hatd(f)$, as in \cite{note} and in this report.
+    \item \emph{$\An R$ is not directed-complete in general.}
+          Def.~13 of the paper asks that $h \colon F \to \An R$ be Scott-continuous, which presupposes that $\An R$ has directed suprema.
+          This can fail even if $R$ is directed-complete.
+          Let $R = \N \times (\N \cup \{\infty\})$ with $\tup{k,n} \leq \tup{k',n'}$ if and only if either $k = k'$ and $n \leq n'$, or $n' = \infty$ and $k' \leq k$.
+          (So the columns $\{k\} \times (\N \cup \{\infty\})$ are chains, and their top elements form a decreasing sequence $\tup{0,\infty} > \tup{1,\infty} > \cdots$.)
+          One checks that this is a partial order in which every directed subset either lies in one column or has a greatest element; so $R$ is directed-complete.
+          The antichains $R_n = \{ \tup{k,n} \mid k \in \N \}$ form an increasing sequence in $\An R$, and $\bigcap_n \up R_n = \{ \tup{k,\infty} \mid k \in \N \}$ has no minimal element.
+          The upper bounds of the sequence in $\An R$ are $\emptyset$ and the singletons $\{\tup{k,\infty}\}$, and $\{\tup{0,\infty}\} > \{\tup{1,\infty}\} > \cdots$ in $\An R$; so there is no least upper bound.
+          In contrast, $\U R$ is always a complete lattice.
+    \item \emph{Lemma 6 is false.}
+          It states that $A \leq_{\An P} B$ implies $A \cap S \leq_{\An P} B \cap S$ for antichains $A$, $B$ and any subset $S$.
+          For $a < b$, $A = \{a\}$, $B = \{b\}$, $S = \{b\}$ we get $A \cap S = \emptyset$, the greatest element of $\An P$, and $B \cap S = \{b\}$.
+          (The statement is true for upper sets in place of antichains; the point is that $\Min(U \cap S) \neq \Min(U) \cap S$.)
+          Consequently inequality (18) of the paper, $h_{f_1}(r) \cap \up r \leq \{r\}$ for every feasible $r$, is false: on the chain $y < r < f_2$ with $h(y) = h(r) = \{y\}$ and $h(f_2) = \{r\}$, the point $r$ satisfies $r \in h(f_2)$ and $r \leq f_2$, but $h(r) \cap \up r = \emptyset$.
+          The conclusion of that part of the proof, the description of the loop as a least fixed point, can be repaired for well-founded posets: see \cref{prop:antichain-iteration,prop:literal}.
+    \item \emph{The formula for the iteration.}
+          Def.~22 writes $\Psi(R) = \Min \bigcup_{r \in R} h(f_1,r) \cap \up r$ with the antichain $h(f_1,r)$.
+          This map is not monotone and its Kleene iteration can give a wrong answer (\cref{exa:literal}).
+          The intended map is $\Min \bigcup_{r \in R} \up h(f_1,r) \cap \up r$, which is what the example of Sec.~VIII-A of the paper uses.
+    \item \emph{Kleene's algorithm needs more than Scott-continuity of $h$.}
+          The paper applies Kleene's theorem to $\Psi_{f_1}$ without showing that it is Scott-continuous.
+          It need not be: \cref{exa:tree}.
+          Sufficient conditions are given in \cref{thm:convergence}.
+    \item \emph{Proposition 4 and Theorem 1.}
+          The loop of a ``monotone'' DPI need not have a Scott-continuous $h$: \cref{exa:scott}.
+          What is preserved by all interconnections is monotonicity of the feasibility relation.
+    \item \emph{The numerical example.}
+          The sequences printed for $c = 1$ and $c = 2$ in Sec.~VIII-A are not the Kleene sequences of the example, and the value given for $h(1)$ is not a solution; see the end of \cref{sec:kleene}.
+          (The draft chapter of the book has the correct sequences.)
+\end{enumerate}
+
+\subsection{Hasegawa's thesis and papers}
+
+We found no errors in the parts of \cite{hasegawa-thesis,hasegawa-uniformity,hasegawa-closed} which we used.
+Some remarks:
+\begin{enumerate}[label=(H\arabic*), leftmargin=3em]
+    \item \cite[Thm.~7.1.1]{hasegawa-thesis} is \cref{thm:hasegawa-hyland}.
+          The proof in \cite[App.~A.2]{hasegawa-thesis} is correct; ours differs in the derivation of the Beki\v{c} property and in that the key lemma is proved for arbitrary categories with copying (\cref{prop:separable}).
+    \item The sentence ``an easier construction $\Tr^{X}(f; \mathcal{F}(\Delta_X))$ does not work as a fixed point operator'' \cite[p.~87]{hasegawa-thesis} is made precise by \cref{thm:dagger,exa:no-fixed-point-eq,prop:lax-fixed-point}: it works exactly for copyable morphisms, and it is always natural in the parameter.
+    \item In \cite[Ex.~7.2.8]{hasegawa-thesis} the set $S$ in the formula for $R\dg$ (our $R\ddg$) may be taken to be the union of all such sets, which is the greatest one (\cref{lem:nu}); so the function $A \to \pow X$ corresponding to $R\ddg$ under the adjunction is $a \mapsto$ the greatest fixed point of $S \mapsto R_a[S]$.
+          The counterexample to the diagonal property given there is correct (\cref{exa:hasegawa-bool}).
+    \item The formula $\Tr^{X}_{A,B}(g) = \pi_{B,X} \circ (g \circ (\id_A \times \pi'_{B,X}))^{\dagger}$ of \cite[Thm.~3.3]{hasegawa-closed} is the cartesian case of \cref{prop:trace-from-dagger}.
+    \item For $\mRel$, the uniformity principle of \cite{hasegawa-uniformity} takes the form of \cref{prop:lax-uniformity}.
+          The remark that only isomorphisms are strict in $\Rel$ \cite[p.~86]{hasegawa-thesis} is confirmed here for functions (\cref{exa:not-strict}(c)).
+\end{enumerate}
+
+\subsection{Ponto and Shulman}
+
+The paper \cite{ponto-shulman} is expository, and its Sections 1 and 4 are the best informal introduction to the point of view of \cref{sec:dagger}.
+Note that it writes the loop object first in the target, $\operatorname{tr} \colon \cC(Q \otimes M, M \otimes P) \to \cC(Q,P)$, and that its fixed-point operator $F(f) = \operatorname{tr}((f \times \id) \circ (\id \times \Delta))$ taps the loop \emph{before} $f$; by \cref{lem:tap} this agrees with our dagger.
+The list of conditions for a fixed-point operator at the end of its Section 5 contains misprints which make the formulas ill-typed: the first condition should read $F(f) = f \circ (\id_Q \times F(f)) \circ \Delta_Q$; in the second, the inner expression should be $g \circ (\id_Q \times f) \circ (\Delta_Q \times \id_N)$ and the last factor $\Delta_Q$; in the third, $f \colon Q \times M \times M \to M$.
+Its Examples 3.11, 4.8, and 4.10 on $\Rel$ agree with \cref{rem:existence,prop:dagger-mrel}, and its Corollary 5.3 is \cref{thm:dagger}(c) for $A = I$.
+
+\subsection{The draft chapters of the book}
+
+\begin{enumerate}[label=(B\arabic*), leftmargin=3em]
+    \item The file \file{18_handling_loops.tex} (in \file{60_computation/20_solving}) reproduces the proof of \cite[Prop.~4]{censi}, including the false lemma (there \file{lem:antichain_inter}) and the literal formula for $\Phi$ (\file{eq:bigphi1}, \file{eq:bigphi}); (C3)--(C6) apply.
+          The statement \file{prop:loop-continuous} could be replaced by \cref{thm:soundness,thm:exactness,thm:convergence} for upper sets and \cref{prop:antichain-iteration} for antichains, with $\up h(r) \cap \up r$ in place of $h(r) \cap \up r$ in the formula.
+          The reduction of the trace to the loop, stated there with a reference to \cite{hasegawa-uniformity}, is \cref{prop:trace-from-dagger}.
+    \item In the same chapter, the remark that ``above the antichain it is not necessarily true that all points are feasible, because there might be holes in the feasible set'' applies to the set $\E_a$ of exact loop values, which is not an upper set; the set $\widehat{d\dg}(a) = \up \E_a$ of feasible requirements of the loop is an upper set, and under the hypotheses of \cref{cor:algorithm} every point above the limit antichain is feasible.
+          For a finite stage $R_n$, points above $R_n$ may of course be infeasible.
+    \item The file \file{15_domain_theory.tex} (same folder), party example: the open question whether the map is Scott-continuous has a positive answer.
+          The function $m(S) = S \cup R[S]$ on the powerset preserves arbitrary unions, hence directed suprema; and it maps the sublattice $\{ S \mid S_0 \subseteq S \}$ to itself, in which directed suprema are again unions.
+          So Kleene's theorem applies, and the result is $\rtc(R)[S_0]$, cf.\ \cref{exa:rel-sum}.
+    \item The least fixed point in \file{lem:CPO-fix-point-2} (monotone function on a CPO) is in general not reached by the Kleene iteration (\cref{rem:continuity}); for the trace of companions it is the least \emph{prefixed} point which matters (\cref{rem:lfp-not-lpp,thm:main}).
+\end{enumerate}
+
+\subsection{Not covered}
+
+We have not treated: the general (parametrized) proof of Hasegawa's \cref{thm:hasegawa-general}; a characterization of the strict morphisms of $\mRel$; conditions on design problems over $\Rbar^k$ which guarantee (C) and (Fin) of \cref{sec:kleene}; and the complexity bounds of \cite[Sec.~VIII]{censi}.
+The dual statements for the query ``fix the requirements, maximize the functionality'' are obtained by passing to opposite posets, lower sets, conjoints, and greatest fixed points (\cref{thm:main-dual}).
+
+\appendix
+
+\section{The trace conditions for monotone relations}
+\label{app:mrel-trace}
+
+We prove \cref{prop:mrel-trace}.
+Recall that for $M \colon A \otimes C \profto B \otimes C$,
+\begin{equation*}
+    \Tr^{C}_{A,B}(M) = \{\, \tup{a,b} \mid \exists\, c \in C \colon \rel{\tup{a,c}}{M}{\tup{b,c}} \,\}.
+\end{equation*}
+
+\begin{proof}[Proof of \cref{prop:mrel-trace}]
+    (a) Let $\rel{\tup{a,c}}{M}{\tup{b,c}}$, $a' \leq a$, and $b \leq b'$.
+    Then $\tup{a',c} \leq \tup{a,c}$ and $\tup{b,c} \leq \tup{b',c}$, so $\rel{\tup{a',c}}{M}{\tup{b',c}}$.
+    Hence $\Tr^{C}_{A,B}(M)$ is a monotone relation.
+    If $\rel{\tup{a,c}}{M}{\tup{b,c'}}$ with $c' \leq c$, then $\rel{\tup{a,c'}}{M}{\tup{b,c'}}$, because $\tup{a,c'} \leq \tup{a,c}$; so $c'$ is a loop value.
+    The converse is trivial ($c' = c$).
+    We refer to this as the \emph{$\leq$-form} of the trace.
+
+    (b) We check the conditions of \cref{def:trace}.
+    Recall that the identity of a poset is its order relation, and that $v \otimes \id_C$ relates $\tup{a',c}$ to $\tup{a,c_1}$ if and only if $\rel{a'}{v}{a}$ and $c \leq c_1$.
+
+    \emph{Naturality in $A$.}
+    Let $v \colon A' \profto A$ and $u \colon A \otimes C \profto B \otimes C$.
+    Then $\tup{a',b} \in \Tr^{C}((v \otimes \id_C) \then u)$ if and only if there are $c$, $a$, and $c_1 \geq c$ with $\rel{a'}{v}{a}$ and $\rel{\tup{a,c_1}}{u}{\tup{b,c}}$.
+    By the $\leq$-form, there are $c_1 \geq c$ with $\rel{\tup{a,c_1}}{u}{\tup{b,c}}$ if and only if $\tup{a,b} \in \Tr^{C}(u)$.
+    So the condition says that there is $a$ with $\rel{a'}{v}{a}$ and $\tup{a,b} \in \Tr^{C}(u)$, that is, $\tup{a',b} \in v \then \Tr^{C}(u)$.
+
+    \emph{Naturality in $B$.}
+    Symmetrically: for $v \colon B \profto B'$, $\tup{a,b'} \in \Tr^{C}(u \then (v \otimes \id_C))$ if and only if there are $c$, $b$, and $c_1 \leq c$ with $\rel{\tup{a,c}}{u}{\tup{b,c_1}}$ and $\rel{b}{v}{b'}$, if and only if there is $b$ with $\tup{a,b} \in \Tr^{C}(u)$ and $\rel{b}{v}{b'}$.
+
+    \emph{Dinaturality.}
+    Let $u \colon A \otimes C \profto B \otimes C'$ and $v \colon C' \profto C$.
+    Then $\tup{a,b} \in \Tr^{C}(u \then (\id_B \otimes v))$ if and only if there are $c \in C$, $b_1 \leq b$, and $c' \in C'$ with $\rel{\tup{a,c}}{u}{\tup{b_1,c'}}$ and $\rel{c'}{v}{c}$.
+    Since $u$ is monotone, we may replace $b_1$ by $b$: the condition is that there are $c$ and $c'$ with $\rel{\tup{a,c}}{u}{\tup{b,c'}}$ and $\rel{c'}{v}{c}$.
+    And $\tup{a,b} \in \Tr^{C'}((\id_A \otimes v) \then u)$ if and only if there are $c' \in C'$, $a_1 \geq a$, and $c \in C$ with $\rel{c'}{v}{c}$ and $\rel{\tup{a_1,c}}{u}{\tup{b,c'}}$; again we may replace $a_1$ by $a$, and obtain the same condition.
+
+    \emph{Vanishing I} is clear, since $I$ has one element.
+
+    \emph{Vanishing II.}
+    Both $\Tr^{C}(\Tr^{D}(u))$ and $\Tr^{C \otimes D}(u)$ consist of the pairs $\tup{a,b}$ for which there are $c$ and $d$ with $\rel{\tup{a,c,d}}{u}{\tup{b,c,d}}$.
+
+    \emph{Superposing.}
+    For $v \colon E \profto F$, both $\Tr^{C}(v \otimes u)$ and $v \otimes \Tr^{C}(u)$ consist of the pairs $\tup{\tup{e,a},\tup{f,b}}$ with $\rel{e}{v}{f}$ for which there is $c$ with $\rel{\tup{a,c}}{u}{\tup{b,c}}$.
+
+    \emph{Yanking.}
+    $\tup{c_1,c_2} \in \Tr^{C}(\sigma_{C,C})$ if and only if there is $c$ such that $\tup{c_1,c}$ is related by $\sigma_{C,C}$ to $\tup{c_2,c}$, that is, with $c_1 \leq c$ and $c \leq c_2$.
+    Such a $c$ exists if and only if $c_1 \leq c_2$.
+    So $\Tr^{C}(\sigma_{C,C})$ is the order relation of $C$, which is $\id_C$.
+
+    (c) If $A$ and $B$ are discrete, every relation $A \profto B$ is monotone; so the formula defines a trace on the full subcategory $\Rel$.
+\end{proof}
+
+\section{Machine checks}
+\label{app:check}
+
+The file \file{traces-fixpoints-codesign-check.py}, delivered with this report, checks the statements of the report on finite examples, by brute force.
+It is a plain Python 3 script without dependencies:
+\begin{center}
+    \texttt{python3 traces-fixpoints-codesign-check.py [number of random trials] [seed]}
+\end{center}
+With randomly generated finite posets, monotone functions, and monotone relations it checks:
+the conditions of a trace for $\mRel$ and the $\leq$-form;
+the tap lemma, the separable trace formula, the recovery of the trace from the dagger, naturality, and the fixed-point equation and dinaturality for copyable relations, together with the existence of non-copyable relations for which they fail (\cref{sec:dagger});
+the description of copyable relations (\cref{prop:copyable-mrel});
+the main theorem and its dual (\cref{thm:main,thm:main-dual}), and \cref{cor:dagger-companion};
+dinaturality, the Beki\v{c} property, and the diagonal property of least fixed points (\cref{prop:lfp-conway});
+the explicit form of Hasegawa's operator, including its agreement with \cref{def:ddagger} computed through the upper set functor, its fixed-point equation and dinaturality, and the comparison with the dagger (\cref{thm:ddagger-mrel,prop:dagger-vs-ddagger});
+\cref{prop:lax-uniformity} (including an exhaustive check of strictness on a few small posets);
+\cref{prop:loop-is-dagger}(c);
+and, for the Kleene iteration, \cref{lem:phi}, \cref{thm:soundness,thm:exactness}, \cref{prop:antichain-iteration,prop:literal}, and \cref{prop:kleene-hasegawa}.
+It also checks the specific examples: \cref{exa:hasegawa-bool}, the counterexample in \cref{thm:ddagger-mrel}(d), \cref{exa:not-strict}(b), \cref{exa:literal}, the sequences of the example on $\N \times \N$, a truncation of \cref{exa:tree} to finitely many chains, and the formulas of \cref{exa:scott} on a finite window.
+The statements which involve infinite posets in an essential way (\cref{thm:convergence}, \cref{exa:no-exactness,exa:tree,exa:scott}, and (C1), (C2) of \cref{sec:notes}) are proved by hand only.
+
+\begin{thebibliography}{99}
+
+\bibitem{censi}
+A.~Censi.
+\newblock A mathematical theory of co-design.
+\newblock arXiv:1512.08055v7, 2016.
+
+\bibitem{davey-priestley}
+B.~A. Davey and H.~A. Priestley.
+\newblock \emph{Introduction to Lattices and Order}, second edition.
+\newblock Cambridge University Press, 2002.
+
+\bibitem{hasegawa-thesis}
+M.~Hasegawa.
+\newblock \emph{Models of Sharing Graphs: A Categorical Semantics of let and letrec}.
+\newblock PhD thesis, University of Edinburgh, 1997; Distinguished Dissertations, Springer, 1999.
+
+\bibitem{hasegawa-uniformity}
+M.~Hasegawa.
+\newblock The uniformity principle on traced monoidal categories.
+\newblock \emph{Electronic Notes in Theoretical Computer Science} 69 (2003), 137--155.
+
+\bibitem{hasegawa-closed}
+M.~Hasegawa.
+\newblock On traced monoidal closed categories.
+\newblock \emph{Mathematical Structures in Computer Science} 19 (2009), 217--244.
+
+\bibitem{jsv}
+A.~Joyal, R.~Street, and D.~Verity.
+\newblock Traced monoidal categories.
+\newblock \emph{Mathematical Proceedings of the Cambridge Philosophical Society} 119 (1996), 447--468.
+
+\bibitem{note}
+\emph{Co-design queries and the Kleisli category of the upper set monad}.
+\newblock Working note for the ACT4E book, 24 November 2026 (file \file{codesign-queries-upper-set-monad.tex}).
+
+\bibitem{ponto-shulman}
+K.~Ponto and M.~Shulman.
+\newblock Traces in symmetric monoidal categories.
+\newblock \emph{Expositiones Mathematicae} 32 (2014), 248--273.
+
+\bibitem{simpson-plotkin}
+A.~Simpson and G.~Plotkin.
+\newblock Complete axioms for categorical fixed-point operators.
+\newblock In \emph{Proceedings of the 15th Annual IEEE Symposium on Logic in Computer Science (LICS 2000)}, 30--41.
+
+\end{thebibliography}
+
+\end{document}

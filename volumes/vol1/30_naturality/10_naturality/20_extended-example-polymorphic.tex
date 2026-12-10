@@ -1,0 +1,377 @@
+% !TEX root = chapter-standalone.tex
+
+
+\section{Extended example: polymorphic functions}
+\label{sec:polymorphic-functions}
+
+In the warm-up section we met the idea that a natural transformation can be a \emph{uniform recipe}: the recipe ``swap the two entries of a pair'' works in the same way for all sets, and \cref{ex:NaturalBraiding} makes this precise.
+Recipes of this kind are everywhere, in mathematics and even more so in computing: ``take the first entry of a list'', ``reverse a list'', ``make a list with a single entry''.
+None of these recipes cares about what the entries of the lists are; they may be numbers, names, or measurements.
+In computer science, a function that is given by a single recipe which works for data of every type is called a \emph{polymorphic function} (or a \emph{generic function}).
+
+In this subsection we look at such recipes in the setting of sets and functions; no knowledge of programming is needed.
+We will see that naturality is exactly what makes the word ``uniform'' precise, that some innocent-looking recipes are \emph{not} uniform, and that naturality is a surprisingly strong condition: it allows us to say exactly what a uniform recipe can and cannot do.
+
+\paragraph{Containers.}
+Many functors $\funa \colon \Set \fto \Set$ can be thought of as constructions of ``containers''.
+The set $\funa(\setA)$ consists of all containers of a certain kind that are filled with elements of $\setA$, and for a function $\mora \colon \setA \mto \setB$, the function $\funa(\mora)$ replaces the content of a container, entry by entry, and leaves the container itself as it is.
+Here are some functors of this kind that we already know.
+\begin{itemize}
+    \item The list functor $\listfun$, which maps a set $\setA$ to the set $\listsof{\setA}$ of lists of elements of $\setA$, and a function $\mora$ to the function $\listfun(\mora)$ which applies $\mora$ to every entry (\cref{eq:list-functor-on-functions}).
+          As in \cref{exa:list-unit-natural}, we consider only the \emph{set} of lists here, and not its monoid structure, so that $\listfun$ is a functor from $\Set$ to $\Set$.
+    \item The powerset functor $\powerset$ of \cref{ex:powerset_functor}, where the containers are subsets.
+    \item The functor which maps a set $\setA$ to the set $\setA \cartprod \setA$ of pairs, and a function $\mora$ to $\mora \funcprod \mora$.
+    \item The identity functor $\funid_\Set$, where each ``container'' holds exactly one element.
+\end{itemize}
+We add one more functor to this collection.
+
+\begin{example}[The functor $\maybefunctor$]
+    \label{exa:maybe-functor}
+    Recall that $\singleton = \makeset{\singletonel}$ denotes our standard one-element set.
+    There is a functor $\maybefunctor \colon \Set \fto \Set$ which maps each set $\setA$ to the sum
+    \begin{equation}
+        \maybefunctor(\setA) \definedas \setA \setdisunion \singleton.
+    \end{equation}
+    By \cref{def:disjoint-union-of-sets}, an element of this set is either of the form $\disunionA{\setAel}$ for an element $\setAel \setin \setA$, or it is the element $\disunionB{\singletonel}$.
+    To make formulas easier to read, in this subsection we write
+    \begin{equation}
+        \maybejust{\setAel} \definedas \disunionA{\setAel}
+        \qquad \text{and} \qquad
+        \maybenothing \definedas \disunionB{\singletonel}.
+    \end{equation}
+    We think of an element of $\maybefunctor(\setA)$ as a box which contains either exactly one element of $\setA$, or nothing at all.
+    Such boxes are useful for describing operations that can fail: the outcome is either a result, or ``no result''.
+
+    On morphisms, the functor maps a function $\mora \colon \setA \mto \setB$ to the sum of functions $\maybefunctor(\mora) \definedas \mora \funcsum \catidat{\singleton}$ (\cref{def:sum-of-functions}).
+    Explicitly, this is the function from $\maybefunctor(\setA)$ to $\maybefunctor(\setB)$ given by
+    \begin{equation}
+        \label{eq:maybe-functor-on-functions}
+        \maybejust{\setAel} \mapsto \maybejust{\mora(\setAel)}
+        \qquad \text{and} \qquad
+        \maybenothing \mapsto \maybenothing.
+    \end{equation}
+    If there is something in the box, it is replaced according to $\mora$; an empty box stays empty.
+    It is straightforward to check that this defines a functor.
+\end{example}
+
+\begin{remark}[Why a sum, and not a union?]
+    \label{rem:maybe-sum-not-union}
+    It may seem simpler to add the extra element by a plain union, and to consider the sets $\setA \setunion \makeset{\singletonel}$ instead.
+    For a function $\mora \colon \setA \mto \setB$ we would then use the function from $\setA \setunion \makeset{\singletonel}$ to $\setB \setunion \makeset{\singletonel}$ which maps $\singletonel$ to $\singletonel$, and every other element $\ela$ to $\mora(\ela)$.
+    This is \emph{not} a functor, and the problem appears as soon as $\singletonel$ is itself an element of one of the sets involved.
+    Take $\setA = \makeset{0}$ and $\setB = \makeset{\singletonel}$, let $\mora \colon \setA \mto \setB$ be the only function there is, and let $\morb \colon \setB \mto \setA$ be the only function in the other direction.
+    Then $\mora \mthen \morb = \catidat{\setA}$, and the function assigned to $\mora \mthen \morb$ maps $0$ to $0$.
+    However, the function assigned to $\mora$ maps $0$ to $\mora(0) = \singletonel$, and the function assigned to $\morb$ maps $\singletonel$ to $\singletonel$, so their composition maps $0$ to $\singletonel$.
+    Compatibility with composition fails.
+
+    The underlying problem is that, in the set $\setB \setunion \makeset{\singletonel} = \makeset{\singletonel}$, we cannot tell the element of $\setB$ apart from the extra element which is meant to stand for ``nothing''.
+    The labels in the definition of the sum of sets take care of this: in $\maybefunctor(\setB)$, the elements $\maybejust{\singletonel} = \disunionA{\singletonel}$ and $\maybenothing = \disunionB{\singletonel}$ are different.
+\end{remark}
+
+\paragraph{The first entry of a list.}
+Consider the recipe ``take the first entry of a list''.
+For each set $\setA$, we would like it to define a function from $\listsof{\setA}$ to $\setA$, but there is an obstacle: the empty list has no first entry.
+(If $\setA$ is the empty set, then there is no function from $\listsof{\setA}$ to $\setA$ whatsoever, since $\listsof{\setA}$ still has an element, the empty list.)
+The functor $\maybefunctor$ is made for this situation.
+For each set $\setA$ we define a function $\natfirst_\setA \colon \listsof{\setA} \mto \maybefunctor(\setA)$ by
+\begin{equation}
+    \label{eq:first-components}
+    \begin{aligned}
+        \makelist{\setAeln{1}, \setAeln{2}, \dots, \setAeln{n}} & \mapsto \maybejust{\setAeln{1}} \qquad \text{(for $n \geq 1$)}, \\
+        \emptylist                                              & \mapsto \maybenothing.
+    \end{aligned}
+\end{equation}
+Note that $\natfirst$ is not one function, but a whole family of functions, one for each set, all given by the same recipe.
+
+\begin{lemma}
+    \label{lem:first-is-natural}
+    The functions $\natfirst_\setA$ of \cref{eq:first-components} are the components of a natural transformation $\natfirst \colon \listfun \nto \maybefunctor$.
+\end{lemma}
+
+\begin{proof}
+    We need to check the naturality condition of \cref{def:natural-transformation}: for every function $\mora \colon \setA \mto \setB$, we have to show that
+    \begin{equation}
+        \label{eq:first-naturality-condition}
+        \listfun(\mora) \mthen \natfirst_\setB = \natfirst_\setA \mthen \maybefunctor(\mora).
+    \end{equation}
+    Both sides are functions from $\listsof{\setA}$ to $\maybefunctor(\setB)$, so we compare what they do to an arbitrary list of elements of $\setA$.
+    There are two cases.
+
+    If the list is not empty, say it is $\makelist{\setAeln{1}, \dots, \setAeln{n}}$ with $n \geq 1$, then the left-hand side gives
+    \begin{equation}
+        \makelist{\setAeln{1}, \dots, \setAeln{n}}
+        \mapsto \makelist{\mora(\setAeln{1}), \dots, \mora(\setAeln{n})}
+        \mapsto \maybejust{\mora(\setAeln{1})},
+    \end{equation}
+    and the right-hand side gives
+    \begin{equation}
+        \makelist{\setAeln{1}, \dots, \setAeln{n}}
+        \mapsto \maybejust{\setAeln{1}}
+        \mapsto \maybejust{\mora(\setAeln{1})}.
+    \end{equation}
+    If the list is empty, then the left-hand side gives $\emptylist \mapsto \emptylist \mapsto \maybenothing$ and the right-hand side gives $\emptylist \mapsto \maybenothing \mapsto \maybenothing$.
+    In both cases the results agree.
+\end{proof}
+
+The naturality condition \cref{eq:first-naturality-condition} says that the square
+\begin{equation}
+    \label{eq:first-naturality-square}
+    \begin{tikzcd}[ampersand replacement=\&, column sep=5em, row sep=3em]
+        \listsof{\setA} \arrow[r, "\listfun(\mora)"] \arrow[d, "\natfirst_\setA"']
+        \& \listsof{\setB} \arrow[d, "\natfirst_\setB"] \\
+        \maybefunctor(\setA) \arrow[r, "\maybefunctor(\mora)"']
+        \& \maybefunctor(\setB)
+    \end{tikzcd}
+\end{equation}
+commutes.
+For a concrete instance, let $\setA = \makeset{0, 1, 2}$ and $\setB = \makeset{\star, \dagger}$, and let $\mora \colon \setA \mto \setB$ be the function with $\mora(0) = \dagger$, $\mora(1) = \star$ and $\mora(2) = \dagger$.
+Starting in the upper left corner with the list $\makelist{2, 0, 1}$, the two ways around the square are
+\begin{equation}
+    \makelist{2, 0, 1} \mapsto \makelist{\dagger, \dagger, \star} \mapsto \maybejust{\dagger}
+    \qquad \text{and} \qquad
+    \makelist{2, 0, 1} \mapsto \maybejust{2} \mapsto \maybejust{\dagger}.
+\end{equation}
+In words, the commutativity of the squares \cref{eq:first-naturality-square} says:
+\begin{quote}
+    \emph{It does not matter whether we first replace the entries of a list and then take the first one, or first take the first entry and then replace it.}
+\end{quote}
+The reason is that the recipe for $\natfirst$ only uses the \emph{position} of an entry in the list, and never what the entry is.
+This is why we could verify the naturality condition without knowing anything about the sets $\setA$ and $\setB$ or about the function $\mora$.
+
+In this sense, natural transformations between functors $\Set \fto \Set$ are a mathematical model of polymorphic functions: there is one recipe, and it takes many forms (this is what ``polymorphic'' means), one for each set.
+The naturality condition expresses that the recipe treats the elements of the sets as black boxes.
+
+\begin{example}
+    \label{exa:more-polymorphic-functions}
+    Here are some more families of functions which are given by a uniform recipe.
+    Each of them is a natural transformation.
+    \begin{itemize}
+        \item Reversing a list defines a natural transformation $\natreverse \colon \listfun \nto \listfun$.
+              Its component $\natreverse_\setA \colon \listsof{\setA} \mto \listsof{\setA}$ is the function
+              \begin{equation}
+                  \makelist{\setAeln{1}, \setAeln{2}, \dots, \setAeln{n}} \mapsto \makelist{\setAeln{n}, \dots, \setAeln{2}, \setAeln{1}}.
+              \end{equation}
+        \item Forgetting the order and the repetitions in a list defines a natural transformation $\natentries \colon \listfun \nto \powerset$.
+              Its component $\natentries_\setA \colon \listsof{\setA} \mto \powerset(\setA)$ is the function
+              \begin{equation}
+                  \makelist{\setAeln{1}, \setAeln{2}, \dots, \setAeln{n}} \mapsto \makeset{\setAeln{1}, \setAeln{2}, \dots, \setAeln{n}}.
+              \end{equation}
+        \item Making a one-entry list out of an element defines a natural transformation $\funid_\Set \nto \listfun$; this is \cref{exa:list-unit-natural}.
+              Similarly, making a one-element subset defines the natural transformation $\funid_\Set \nto \powerset$ that we saw earlier in this section.
+        \item Duplicating an element, $\ela \mapsto \tup{\ela, \ela}$, defines a natural transformation from the identity functor $\funid_\Set$ to the functor of pairs, $\setA \mapsto \setA \cartprod \setA$.
+    \end{itemize}
+\end{example}
+
+\begin{exercise}
+    Check that the families of functions $\natreverse_\setA$ and $\natentries_\setA$ of \cref{exa:more-polymorphic-functions} satisfy the naturality condition.
+\end{exercise}
+\begin{solution}
+    Let $\mora \colon \setA \mto \setB$ be a function and let $\makelist{\setAeln{1}, \dots, \setAeln{n}}$ be a list of elements of $\setA$.
+
+    For $\natreverse$, we need to compare $\listfun(\mora) \mthen \natreverse_\setB$ with $\natreverse_\setA \mthen \listfun(\mora)$.
+    The first function maps our list to $\makelist{\mora(\setAeln{1}), \dots, \mora(\setAeln{n})}$ and then to $\makelist{\mora(\setAeln{n}), \dots, \mora(\setAeln{1})}$.
+    The second one maps it to $\makelist{\setAeln{n}, \dots, \setAeln{1}}$ and then to $\makelist{\mora(\setAeln{n}), \dots, \mora(\setAeln{1})}$.
+    These agree.
+
+    For $\natentries$, we need to compare $\listfun(\mora) \mthen \natentries_\setB$ with $\natentries_\setA \mthen \powerset(\mora)$.
+    The first function maps our list to $\makelist{\mora(\setAeln{1}), \dots, \mora(\setAeln{n})}$ and then to the set $\makeset{\mora(\setAeln{1}), \dots, \mora(\setAeln{n})}$.
+    The second one maps it to the set $\makeset{\setAeln{1}, \dots, \setAeln{n}}$ and then to the image of this set under $\mora$, which is again $\makeset{\mora(\setAeln{1}), \dots, \mora(\setAeln{n})}$.
+    (For $n = 0$, both functions map the empty list to the empty set.)
+\end{solution}
+
+\paragraph{Recipes that are not uniform.}
+Not every recipe that one can write down for lists or subsets is a natural transformation.
+It is instructive to see what can go wrong.
+
+First, some recipes do not make sense for all sets.
+``Sort the list'' and ``take the largest entry'' require that the elements can be compared, so they are defined for lists of numbers, but not for lists of elements of an arbitrary set.
+Such a recipe does not even provide a family of functions indexed by \emph{all} sets, which is the first thing that a natural transformation between functors $\Set \fto \Set$ needs.
+
+Second, and more subtly, a recipe can make sense for every set and still fail to be natural.
+
+\begin{example}[Removing repetitions]
+    \label{exa:dedup-not-natural}
+    For each set $\setA$, let
+    \begin{equation}
+        \natdedup_\setA \colon \listsof{\setA} \mto \listsof{\setA}
+    \end{equation}
+    be the function which goes through a list from left to right and removes every entry that has already occurred earlier in the list.
+    For example, a list of the form $\makelist{\ela, \elb, \ela, \elc, \elb}$ with three different elements $\ela$, $\elb$, $\elc$ is mapped to $\makelist{\ela, \elb, \elc}$.
+    This is one recipe, and it makes sense for every set.
+
+    Nevertheless, these functions are not the components of a natural transformation from $\listfun$ to $\listfun$.
+    Take $\setA = \makeset{0, 1}$ and $\setB = \singleton = \makeset{\singletonel}$, let $\mora \colon \setA \mto \setB$ be the only function there is, and consider the list $\makelist{0, 1}$.
+    Replacing the entries and then removing repetitions gives
+    \begin{equation}
+        \makelist{0, 1} \mapsto \makelist{\singletonel, \singletonel} \mapsto \makelist{\singletonel},
+    \end{equation}
+    while removing repetitions and then replacing the entries gives
+    \begin{equation}
+        \makelist{0, 1} \mapsto \makelist{0, 1} \mapsto \makelist{\singletonel, \singletonel}.
+    \end{equation}
+    The results differ, so the naturality square for $\mora$ does not commute.
+
+    What went wrong is that the recipe \emph{compares} the entries with each other.
+    The answer to the question ``are these two entries equal?'' depends on what the entries are, and it can change when the entries are replaced: the function $\mora$ maps different elements to the same element.
+    (The naturality squares do commute for all \emph{injective} functions $\mora$; but naturality asks for all functions.)
+\end{example}
+
+\begin{example}[Complements]
+    \label{exa:complement-not-natural}
+    For each set $\setA$, taking complements defines a function from $\powerset(\setA)$ to $\powerset(\setA)$, which maps a subset $\subA \setsubseteq \setA$ to the set of all elements of $\setA$ that are not in $\subA$.
+    Again, this is one recipe for all sets, but these functions are not the components of a natural transformation from the powerset functor $\powerset$ to itself.
+    Take $\setA = \makeset{0, 1}$, let $\mora \colon \setA \mto \setA$ be the function which maps both elements to $0$, and consider the subset $\makeset{0}$.
+    Taking the image under $\mora$ and then the complement gives
+    \begin{equation}
+        \makeset{0} \mapsto \makeset{0} \mapsto \makeset{1},
+    \end{equation}
+    while taking the complement and then the image under $\mora$ gives
+    \begin{equation}
+        \makeset{0} \mapsto \makeset{1} \mapsto \makeset{0}.
+    \end{equation}
+    Here the recipe does not compare elements, but it uses more than the content of the ``container'' $\subA$: it also uses the surrounding set $\setA$.
+
+    This example also shows that naturality is not a property of a family of functions alone.
+    It depends on how the functors involved act on morphisms.
+    One can show that taking complements \emph{is} compatible with taking \emph{preimages} of subsets, instead of images.
+\end{example}
+
+\begin{remark}
+    Readers who program may object that in many programming languages one can write a function such as $\natdedup$ once and for all, for lists with entries of any type.
+    This is possible because such languages allow a generic function to test whether two entries are equal, or to inspect them in other ways.
+    The polymorphic functions which correspond to natural transformations are those which do not inspect the entries at all.
+    In computer science this stricter notion is known as \emph{parametric polymorphism}.
+\end{remark}
+
+\paragraph{Polymorphic functions cannot invent anything.}
+The naturality condition is much stronger than it may seem at first.
+To see this, suppose that someone hands us a natural transformation $\ntrafoa \colon \listfun \nto \listfun$, without telling us which one it is.
+What can it possibly do to lists of length three?
+
+We can find out by a single test.
+Consider the set $\makeset{1, 2, 3}$ and the ``test list'' $\makelist{1, 2, 3}$, and suppose that the result of the test is
+\begin{equation}
+    \ntrafoa_{\makeset{1, 2, 3}}(\makelist{1, 2, 3}) = \makelist{3, 1, 1}.
+\end{equation}
+We claim that then, for \emph{every} set $\setA$ and all elements $\setAeln{1}, \setAeln{2}, \setAeln{3}$ of $\setA$,
+\begin{equation}
+    \label{eq:test-list-consequence}
+    \ntrafoa_\setA(\makelist{\setAeln{1}, \setAeln{2}, \setAeln{3}}) = \makelist{\setAeln{3}, \setAeln{1}, \setAeln{1}}.
+\end{equation}
+Indeed, let $\mora \colon \makeset{1, 2, 3} \mto \setA$ be the function which maps $i$ to $\setAeln{i}$.
+Since $\listfun(\mora)$ maps the test list $\makelist{1, 2, 3}$ to the list $\makelist{\setAeln{1}, \setAeln{2}, \setAeln{3}}$, the naturality condition for $\mora$ gives
+\begin{equation}
+    \begin{aligned}
+        \ntrafoa_\setA(\makelist{\setAeln{1}, \setAeln{2}, \setAeln{3}})
+         & = \ntrafoa_\setA\big(\listfun(\mora)(\makelist{1, 2, 3})\big)                \\
+         & = \listfun(\mora)\big(\ntrafoa_{\makeset{1, 2, 3}}(\makelist{1, 2, 3})\big) \\
+         & = \listfun(\mora)(\makelist{3, 1, 1})                                       \\
+         & = \makelist{\setAeln{3}, \setAeln{1}, \setAeln{1}}.
+    \end{aligned}
+\end{equation}
+The same argument works for lists of any length.
+
+\begin{lemma}
+    \label{lem:nat-trafos-list-to-list}
+    Let $\ntrafoa \colon \listfun \nto \listfun$ be a natural transformation, and let $n \setin \natnumbers$.
+    Let
+    \begin{equation}
+        \makelist{i_1, i_2, \dots, i_m} \definedas \ntrafoa_{\makeset{1, \dots, n}}(\makelist{1, 2, \dots, n})
+    \end{equation}
+    be the result of applying $\ntrafoa$ to the test list of length $n$; it is a list of elements of the set $\makeset{1, \dots, n}$.
+    Then for every set $\setA$ and every list $\makelist{\setAeln{1}, \setAeln{2}, \dots, \setAeln{n}}$ of length $n$ of elements of $\setA$, we have
+    \begin{equation}
+        \ntrafoa_\setA(\makelist{\setAeln{1}, \setAeln{2}, \dots, \setAeln{n}}) = \makelist{\setAeln{i_1}, \setAeln{i_2}, \dots, \setAeln{i_m}}.
+    \end{equation}
+\end{lemma}
+
+\begin{proof}
+    Let $\mora \colon \makeset{1, \dots, n} \mto \setA$ be the function which maps $i$ to $\setAeln{i}$.
+    Then $\listfun(\mora)$ maps the test list $\makelist{1, 2, \dots, n}$ to the list $\makelist{\setAeln{1}, \setAeln{2}, \dots, \setAeln{n}}$, and therefore
+    \begin{equation}
+        \begin{aligned}
+            \ntrafoa_\setA(\makelist{\setAeln{1}, \dots, \setAeln{n}})
+             & = \big(\listfun(\mora) \mthen \ntrafoa_\setA\big)(\makelist{1, \dots, n})                     \\
+             & = \big(\ntrafoa_{\makeset{1, \dots, n}} \mthen \listfun(\mora)\big)(\makelist{1, \dots, n}) \\
+             & = \listfun(\mora)(\makelist{i_1, \dots, i_m})                                                \\
+             & = \makelist{\setAeln{i_1}, \dots, \setAeln{i_m}},
+        \end{aligned}
+    \end{equation}
+    where the second equality is the naturality condition for $\mora$.
+    (For $n = 0$, the set $\makeset{1, \dots, n}$ is empty, the test list is the empty list, and $\mora$ is the unique function from the empty set to $\setA$; the statement is then that $\ntrafoa_\setA$ maps the empty list to the empty list.)
+\end{proof}
+
+The lemma has several remarkable consequences.
+\begin{itemize}
+    \item \emph{Nothing is invented.}
+          Every entry of the list $\ntrafoa_\setA(\makelist{\setAeln{1}, \dots, \setAeln{n}})$ is one of the entries $\setAeln{1}, \dots, \setAeln{n}$ of the list that we started with.
+          A natural transformation from $\listfun$ to $\listfun$ can rearrange the entries of a list, repeat some of them, and drop others, but it can never produce an element that it was not given.
+          This is plausible: a recipe that has to work for all sets knows nothing about the set $\setA$, which might even be empty, and so it has no way of coming up with an element of it.
+    \item \emph{Only the length matters.}
+          Which rearrangement is carried out depends only on the length $n$ of the list, and not on its entries.
+    \item \emph{One test per length suffices.}
+          The natural transformation $\ntrafoa$ is completely determined by what it does to the test lists $\makelist{1, 2, \dots, n}$, for $n \setin \natnumbers$.
+          This is similar to testing a cable harness by feeding numbered signals into its inputs: if the device does nothing but route wires, then reading off the numbers at the outputs tells us everything about it.
+\end{itemize}
+Conversely, one can check that every choice of rearrangements, that is, for each $n \setin \natnumbers$ a list of elements of $\makeset{1, \dots, n}$, defines a natural transformation from $\listfun$ to $\listfun$ in this way.
+So we know \emph{all} natural transformations from $\listfun$ to $\listfun$.
+For instance, the identity natural transformation corresponds to the choice $\makelist{1, 2, \dots, n}$ for each $n$, and $\natreverse$ corresponds to the choice $\makelist{n, \dots, 2, 1}$.
+The functions $\natdedup_\setA$ of \cref{exa:dedup-not-natural} are not of this form, since what they do to a list depends on more than its length.
+
+The same idea of testing with a ``generic'' input works for other functors as well.
+
+\begin{exercise}
+    Show that the only natural transformation from the identity functor $\funid_\Set$ to itself is the identity natural transformation.
+    That is, if a family of functions $\ntrafoa_\setA \colon \setA \mto \setA$, one for each set $\setA$, is compatible with all functions between sets, then it must consist of identity functions.
+
+    \emph{Hint:} test with the one-element set $\singleton$, and use functions from $\singleton$ to $\setA$.
+\end{exercise}
+\begin{solution}
+    Let $\ntrafoa \colon \funid_\Set \nto \funid_\Set$ be a natural transformation, let $\setA$ be a set and let $\setAel \setin \setA$.
+    Consider the function $\mora \colon \singleton \mto \setA$ which maps $\singletonel$ to $\setAel$.
+    The naturality condition for $\mora$ reads $\mora \mthen \ntrafoa_\setA = \ntrafoa_\singleton \mthen \mora$.
+    The function $\ntrafoa_\singleton \colon \singleton \mto \singleton$ can only be the identity, since $\singleton$ has only one element.
+    Evaluating both sides at $\singletonel$, we obtain $\ntrafoa_\setA(\setAel) = \ntrafoa_\setA(\mora(\singletonel)) = \mora(\ntrafoa_\singleton(\singletonel)) = \mora(\singletonel) = \setAel$.
+    Since $\setAel$ was arbitrary, $\ntrafoa_\setA$ is the identity function, for every set $\setA$.
+\end{solution}
+
+\begin{exercise}
+    Let $\ntrafoa \colon \listfun \nto \maybefunctor$ be a natural transformation, and let $n \setin \natnumbers$.
+    Show that exactly one of the following two statements holds.
+    \begin{itemize}
+        \item For every set $\setA$, the function $\ntrafoa_\setA$ maps every list of length $n$ to $\maybenothing$.
+        \item There is a position $i \setin \makeset{1, \dots, n}$ such that for every set $\setA$, the function $\ntrafoa_\setA$ maps every list $\makelist{\setAeln{1}, \dots, \setAeln{n}}$ of length $n$ to $\maybejust{\setAeln{i}}$.
+    \end{itemize}
+    What does this say for $n = 0$?
+    Which choices correspond to the natural transformation $\natfirst$ of \cref{lem:first-is-natural}?
+\end{exercise}
+\begin{solution}
+    We test $\ntrafoa$ on the list $\makelist{1, 2, \dots, n}$ of elements of the set $\makeset{1, \dots, n}$.
+    The result is an element of $\maybefunctor(\makeset{1, \dots, n})$, so it is either $\maybenothing$, or it is $\maybejust{i}$ for exactly one $i \setin \makeset{1, \dots, n}$.
+
+    Now let $\setA$ be a set and let $\makelist{\setAeln{1}, \dots, \setAeln{n}}$ be a list of length $n$ of elements of $\setA$.
+    As in the proof of \cref{lem:nat-trafos-list-to-list}, let $\mora \colon \makeset{1, \dots, n} \mto \setA$ be the function which maps $i$ to $\setAeln{i}$.
+    The naturality condition for $\mora$ gives
+    \begin{equation}
+        \begin{aligned}
+            \ntrafoa_\setA(\makelist{\setAeln{1}, \dots, \setAeln{n}})
+             & = \ntrafoa_\setA\big(\listfun(\mora)(\makelist{1, \dots, n})\big)                         \\
+             & = \maybefunctor(\mora)\big(\ntrafoa_{\makeset{1, \dots, n}}(\makelist{1, \dots, n})\big).
+        \end{aligned}
+    \end{equation}
+    If the result of the test was $\maybenothing$, this is $\maybenothing$; if the result of the test was $\maybejust{i}$, this is $\maybejust{\mora(i)} = \maybejust{\setAeln{i}}$.
+    The two cases exclude each other, as one sees by applying them to the test list itself.
+
+    For $n = 0$ there is no position to choose, so every natural transformation from $\listfun$ to $\maybefunctor$ maps the empty list to $\maybenothing$.
+    The natural transformation $\natfirst$ corresponds to choosing the position $i = 1$ for every $n \geq 1$.
+\end{solution}
+
+\clearpage
+
+
+
+
+
+
+
+
